@@ -955,7 +955,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
-const DEFAULT_PROPERTIES = ["Executive Lounge","Lofted Oasis","Urban Oasis","Cozy Executive","Juliyet Residence","Shanta Vantage","Aurora Residence"];
+const DEFAULT_PROPERTIES = ["Executive Lounge","Lofted Oasis","Urban Oasis","Cozy Executive","Juliyet Residence","Shanta Vantage","Aurora Residence","The Urban Neer"];
 
 let accessList = [];   // [{id,name,code,role,addedAt}]
 let activityLog = [];  // [{id,ts,who,action}]
@@ -1684,6 +1684,17 @@ async function loadData(){
   const propsRes = await storageGet('greyroom:properties');
   properties = propsRes && propsRes.value ? JSON.parse(propsRes.value) : [...DEFAULT_PROPERTIES];
   if(!propsRes) storageSet('greyroom:properties', JSON.stringify(properties));
+  // One-time: add properties introduced after the stored list was first created.
+  // A flag key per addition means an admin can still remove it later without it coming back.
+  for(const [flag, name] of [['greyroom:added:urban-neer', 'The Urban Neer']]){
+    const done = await storageGet(flag);
+    if(done && done.value) continue;
+    if(!properties.some(p => normalizeForMatch(p) === normalizeForMatch(name))){
+      properties.push(name);
+      storageSet('greyroom:properties', JSON.stringify(properties));
+    }
+    storageSet(flag, '1');
+  }
 
   const pendRes = await storageGet('greyroom:pending');
   pending = pendRes && pendRes.value ? JSON.parse(pendRes.value) : [];
