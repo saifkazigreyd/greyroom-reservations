@@ -4123,6 +4123,11 @@ const STATEMENT_ACCOUNTS = {
 // Earlier months' figures aren't reliable, so statements start fresh here (opening 0).
 // Each later month opens with the previous month's closing balance.
 const STATEMENT_START_MONTH = "November'26";
+// Opening balance each account starts with in STATEMENT_START_MONTH (money already held when tracking began).
+// Later months pick it up automatically through the carried-forward balance.
+const STATEMENT_OPENING_BALANCES = {
+  'Saif Bkash': { amount: 70821, remarks: "Balance forward from October'26" }
+};
 const _MONTH_NAMES = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 function monthOrdinal(label){
   const m = String(label || '').trim().toLowerCase().match(/^([a-z]+)[^0-9]*(\d{2,4})$/);
@@ -4165,18 +4170,24 @@ function computeStatement(account, period){
   // Month first, then date (undated entries sit at the end of their month), credits before debits on the same day.
   txns.sort((a,b) => (a.mi - b.mi) || (a.date || '9999').localeCompare(b.date || '9999') || (a.kind === b.kind ? 0 : a.kind === 'credit' ? -1 : 1));
 
-  let opening = 0, rows = txns;
+  const ob = STATEMENT_OPENING_BALANCES[account];
+  const startBalance = ob ? Number(ob.amount) || 0 : 0;
+  let opening = startBalance, rows = txns;
   const beforeStart = monthIdx(currentMonth) < startOrd;
+  // Remark shows only where the opening balance IS the starting balance (start month, or the all-months view).
+  let openingRemarks = ob && ob.remarks ? ob.remarks : '';
   if(period === 'month'){
     const cur = monthIdx(currentMonth);
-    opening = txns.filter(t => t.mi < cur).reduce((s,t) => s + t.credit - t.debit, 0);
+    if(beforeStart){ opening = 0; openingRemarks = ''; }
+    else opening = startBalance + txns.filter(t => t.mi < cur).reduce((s,t) => s + t.credit - t.debit, 0);
+    if(cur > startOrd) openingRemarks = '';
     rows = txns.filter(t => t.month === currentMonth);
   }
   let bal = opening;
   rows = rows.map(t => { bal += t.credit - t.debit; return { ...t, balance: bal }; });
   const totalCredit = rows.reduce((s,t) => s + t.credit, 0);
   const totalDebit = rows.reduce((s,t) => s + t.debit, 0);
-  return { opening, rows, totalCredit, totalDebit, closing: opening + totalCredit - totalDebit, multi, gws, beforeStart };
+  return { opening, rows, totalCredit, totalDebit, closing: opening + totalCredit - totalDebit, multi, gws, beforeStart, openingRemarks };
 }
 
 function renderStatement(){
@@ -4200,13 +4211,13 @@ function renderStatement(){
   }).join('');
 
   document.getElementById('stmtKpis').innerHTML = [
-    { label: 'Opening balance', value: fmt(st.opening), sub: (period === 'month' && monthOrdinal(currentMonth) > monthOrdinal(STATEMENT_START_MONTH)) ? 'Carried from previous month' : `Fresh start · ${STATEMENT_START_MONTH}` },
+    { label: 'Opening balance', value: fmt(st.opening), sub: (period === 'month' && monthOrdinal(currentMonth) > monthOrdinal(STATEMENT_START_MONTH)) ? 'Carried from previous month' : (st.openingRemarks || `Fresh start · ${STATEMENT_START_MONTH}`) },
     { label: 'Total credit (in)', value: fmt(st.totalCredit), sub: `${st.rows.filter(r => r.credit).length} booking(s)` },
     { label: 'Total debit (out)', value: fmt(st.totalDebit), sub: `${st.rows.filter(r => r.debit).length} expense(s)` },
     { label: 'Closing balance', value: fmt(st.closing), sub: `${gateway} · ${periodLabel}`, color: balColor(st.closing) }
   ].map(k => `<div class="kpi-card"><div class="kpi-label">${k.label}</div><div class="kpi-value"${k.color ? ` style="color:${k.color};"` : ''}>BDT ${k.value}</div><div class="kpi-sub">${escapeHtml(k.sub)}</div></div>`).join('');
 
-  let html = `<tr style="color:#9a958a;"><td>—</td><td><i>Opening balance</i></td><td></td><td></td><td></td><td style="text-align:right;color:${balColor(st.opening)};">${fmt(st.opening)}</td></tr>`;
+  let html = `<tr style="color:#9a958a;"><td>—</td><td><i>Opening balance</i>${st.openingRemarks ? `<div style="font-size:10.5px;color:#7a756a;">${escapeHtml(st.openingRemarks)}</div>` : ''}</td><td></td><td></td><td></td><td style="text-align:right;color:${balColor(st.opening)};">${fmt(st.opening)}</td></tr>`;
   if(st.beforeStart && period === 'month'){
     html += `<tr><td colspan="6" style="color:#7a756a;">Statements start from ${STATEMENT_START_MONTH} — earlier months aren't included because their figures aren't reliable. Pick ${STATEMENT_START_MONTH} or a later month.</td></tr>`;
   } else if(!st.rows.length){
@@ -4240,7 +4251,7 @@ function exportStatementCsv(){
   const st = computeStatement(gateway, period);
   const q = v => `"${String(v).replace(/"/g, '""')}"`;
   const lines = [['Month','Date','Particulars','Gateway','Property','Debit (BDT)','Credit (BDT)','Balance (BDT)'].map(q).join(',')];
-  lines.push(['', '', 'Opening balance', '', '', '', '', Math.round(st.opening)].map(q).join(','));
+  lines.push(['', '', st.openingRemarks ? `Opening balance — ${st.openingRemarks}` : 'Opening balance', '', '', '', '', Math.round(st.opening)].map(q).join(','));
   st.rows.forEach(r => lines.push([r.month || '', r.date || '', r.particulars, r.via || '', r.property, r.debit ? Math.round(r.debit) : '', r.credit ? Math.round(r.credit) : '', Math.round(r.balance)].map(q).join(',')));
   lines.push(['', '', 'Total / Closing balance', '', '', Math.round(st.totalDebit), Math.round(st.totalCredit), Math.round(st.closing)].map(q).join(','));
   const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
