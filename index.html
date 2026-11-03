@@ -482,6 +482,18 @@
               <option>Supplies</option>
               <option>Commission</option>
               <option>Other</option>
+              <option>Salary</option>
+              <option>Repair</option>
+              <option>Consumable items</option>
+              <option>Investment</option>
+              <option>Utility</option>
+              <option>Service charge</option>
+              <option>Transport</option>
+              <option>Miscellaneous</option>
+              <option>Wash</option>
+              <option>Lunch</option>
+              <option>Refund</option>
+              <option>N/A</option>
             </select>
           </div>
           <div><label>Date</label><input id="ex-date" type="date"></div>
@@ -3680,7 +3692,7 @@ function openEditExpense(id){
   propSel.value = entry.property || propOpts[0] || '';
 
   const catSel = document.getElementById('eex-category');
-  const catOpts = categories.slice();
+  const catOpts = [...document.getElementById('ex-category').options].map(o => o.value);
   if(entry.category && !catOpts.includes(entry.category)) catOpts.unshift(entry.category);
   catSel.innerHTML = catOpts.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
   catSel.value = entry.category || catOpts[0] || '';
