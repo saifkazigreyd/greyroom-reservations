@@ -624,7 +624,7 @@
 
         <div class="panel" id="exportPanel" style="display:none;">
           <h2>Export full report</h2>
-          <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Owner-only. Exports Reservations and Financials together.</div>
+          <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Owner-only. Exports Reservations, Financials, Statement and Statistics together. The Statement part uses the period picked in the Statement tab.</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <button class="btn-ghost" style="margin:0;" onclick="exportExcelReport()">Export Excel (.xlsx)</button>
             <button class="btn-ghost" style="margin:0;" onclick="exportWordReport()">Export Word (.doc)</button>
@@ -1806,8 +1806,8 @@ function savePending(){ return saveListMerged('greyroom:pending'); }
 // laid out the same way as the Greyroom sales sheet.
 const SALES_SHEET_HEADER = [
   'S/L','Guest name','Property','Payment Gateway (optional note)','Platform',
-  'USD (Payoneer)','Cash','Saif Bkash','Handover (not sales)','Brac Bank',
-  'Payoneer BDT (ref)','Bkash Merchant','Guest Phone','Check-in','Check-out','Sajib Bkash'
+  'USD (Payoneer)','Cash','Saif Bkash','Sajib Bkash','Handover (not sales)','Brac Bank',
+  'Payoneer BDT (ref)','Bkash Merchant','Guest Phone','Check-in','Check-out'
 ];
 
 function buildSalesSheetRows(monthKey){
@@ -1847,14 +1847,14 @@ function buildSalesSheetRows(monthKey){
       usd === null ? '' : usd,
       cash === null ? '' : cash,
       saif === null ? '' : saif,
+      sajib === null ? '' : sajib,
       ho > 0 ? ho : '',
       brac === null ? '' : brac,
       payoneerBdt === null ? '' : payoneerBdt,
       merchant === null ? '' : merchant,
       c.contact || '',
       c.checkin || '',
-      c.checkout || '',
-      sajib === null ? '' : sajib
+      c.checkout || ''
     ];
   });
 }
@@ -4275,6 +4275,28 @@ function exportStatementCsv(){
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// Statement data for the full report exports — same figures and layout as the Statement tab,
+// for every account, using the period currently picked there (selected month by default).
+function statementExportData(){
+  const periodEl = document.getElementById('stmtPeriod');
+  const period = periodEl ? periodEl.value : 'month';
+  const periodLabel = period === 'month' ? currentMonth : `${STATEMENT_START_MONTH} onwards`;
+  const r0 = n => Math.round(n);
+  const fmt = n => (n < 0 ? '-' : '') + Math.round(Math.abs(n)).toLocaleString('en-IN');
+  const accounts = Object.keys(STATEMENT_ACCOUNTS).map(acc => {
+    const st = computeStatement(acc, period);
+    const label = STATEMENT_ACCOUNTS[acc].length > 1 ? `${acc} (${STATEMENT_ACCOUNTS[acc].join(' + ')})` : acc;
+    const openingText = st.openingRemarks ? `Opening balance — ${st.openingRemarks}` : 'Opening balance';
+    const rows = [];
+    rows.push({ month: '', date: '', particulars: openingText, via: '', property: '', debit: null, credit: null, balance: st.opening });
+    st.rows.forEach(t => rows.push({ month: t.month || '', date: t.date || '', particulars: t.particulars, via: t.via || '', property: t.property || '', debit: t.debit || null, credit: t.credit || null, balance: t.balance }));
+    rows.push({ month: '', date: '', particulars: 'Total / Closing balance', via: '', property: '', debit: st.totalDebit, credit: st.totalCredit, balance: st.closing, total: true });
+    return { account: acc, label, st, rows };
+  });
+  return { period, periodLabel, accounts, r0, fmt,
+    note: st => st.beforeStart && period === 'month' ? `Statements start from ${STATEMENT_START_MONTH}.` : (st.rows.length ? '' : 'No transactions in this period.') };
+}
+
 // ---------------- Financial reports ----------------
 const FIXED_GATEWAYS = ['Cash', 'Saif Bkash', 'Sajib Bkash', 'Bkash Merchant', 'Brac Bank', 'Payoneer'];
 function computeHandoverSummary(monthKey){
@@ -4458,6 +4480,24 @@ function exportExcelReport(){
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expenseRowsForExport()), 'Expenses');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(computeHandoverSummary().map(h => ({ Property: h.property, 'Total Handover (BDT)': Math.round(h.total) }))), 'Handover (not sales)');
 
+    // --- Statement (same as the Statement tab, one sheet per account) ---
+    const sx = statementExportData();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sx.accounts.map(a => ({
+      Account: a.label, Period: sx.periodLabel,
+      'Opening (BDT)': sx.r0(a.st.opening), 'Total Credit (BDT)': sx.r0(a.st.totalCredit),
+      'Total Debit (BDT)': sx.r0(a.st.totalDebit), 'Closing (BDT)': sx.r0(a.st.closing)
+    }))), 'Statement Summary');
+    sx.accounts.forEach(a => {
+      const aoa = [[`Statement — ${a.label} — ${sx.periodLabel}`], [],
+        ['Month','Date','Particulars','Gateway','Property','Debit (BDT)','Credit (BDT)','Balance (BDT)']];
+      a.rows.forEach(r => aoa.push([r.month, r.date, r.particulars, r.via, r.property,
+        r.debit === null ? '' : sx.r0(r.debit), r.credit === null ? '' : sx.r0(r.credit), sx.r0(r.balance)]));
+      const n = sx.note(a.st); if(n) aoa.push([], [n]);
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [{wch:14},{wch:12},{wch:46},{wch:16},{wch:20},{wch:13},{wch:13},{wch:14}];
+      XLSX.utils.book_append_sheet(wb, ws, ('Stmt - ' + a.account).slice(0, 31));
+    });
+
     // --- Statistics ---
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{
       'Total Sales (BDT)': Math.round(ov.totalSalesBDT), 'Total Expenses (BDT)': Math.round(ov.totalExpenseBDT),
@@ -4548,7 +4588,22 @@ function buildReportSections(){
     handoverTable: tableHtml(['Property','Total Handover (BDT)'], handoverSummary.map(h => [h.property, 'BDT ' + Math.round(h.total).toLocaleString('en-IN')])),
     propertyTable: tableHtml(['Property','Sales (BDT)','Expense (BDT)','Revenue (BDT)'], props.map(p => [p.property, Math.round(p.sales).toLocaleString('en-IN'), Math.round(p.expense).toLocaleString('en-IN'), Math.round(p.revenue).toLocaleString('en-IN')])),
     breakdownTable: tableHtml(['Property','Item','Category','Amount (BDT)'], breakdown.map(r => [r.property, r.item, r.category, Math.round(r.total).toLocaleString('en-IN')])),
-    expenseTable: tableHtml(['Date','Property','Item','Category','Amount','BDT Equivalent','Added By'], expenses.filter(e => e.month === currentMonth).map(e => [e.date ? fmtDate(e.date) : '', e.property||'', e.item||'', e.category||'', fmtReceived(e.amount,e.currency), fmtBdtEquivalent(e.amount,e.currency), e.addedBy||''])),
+    expenseTable: tableHtml(['Date','Property','Item','Category','Amount','BDT Equivalent','Paid From','Added By'], expenses.filter(e => e.month === currentMonth).map(e => [e.date ? fmtDate(e.date) : '', e.property||'', e.item||'', e.category||'', fmtReceived(e.amount,e.currency), fmtBdtEquivalent(e.amount,e.currency), e.gateway||'', e.addedBy||''])),
+
+    statementHtml: (() => {
+      const sx = statementExportData();
+      let h = `<p>Period: ${escapeHtml(sx.periodLabel)}. Credit = booking money received; Debit = expenses paid from the account.</p>`;
+      h += tableHtml(['Account','Opening (BDT)','Total Credit (BDT)','Total Debit (BDT)','Closing (BDT)'],
+        sx.accounts.map(a => [a.label, sx.fmt(a.st.opening), sx.fmt(a.st.totalCredit), sx.fmt(a.st.totalDebit), sx.fmt(a.st.closing)]));
+      sx.accounts.forEach(a => {
+        h += `<h3>${escapeHtml(a.label)}</h3>`;
+        h += tableHtml(['Date','Particulars','Gateway','Property','Debit (BDT)','Credit (BDT)','Balance (BDT)'],
+          a.rows.map(r => [r.date ? fmtDate(r.date) : (r.total ? '' : '—'), r.particulars, r.via, r.property,
+            r.debit === null ? '—' : sx.fmt(r.debit), r.credit === null ? '—' : sx.fmt(r.credit), sx.fmt(r.balance)]));
+        const n = sx.note(a.st); if(n) h += `<p><i>${escapeHtml(n)}</i></p>`;
+      });
+      return h;
+    })(),
 
     overviewTable: tableHtml(['Metric','Value'], [
       ['Total Sales', 'BDT ' + Math.round(ov.totalSalesBDT).toLocaleString('en-IN')],
@@ -4592,6 +4647,7 @@ function exportWordReport(){
       <h2>Property-wise Sales, Expense &amp; Revenue</h2>${s.propertyTable}
       <h2>Property-wise Expense Breakdown</h2>${s.breakdownTable}
       <h2>Expense Log</h2>${s.expenseTable}
+      <h1>Statement</h1>${s.statementHtml}
       <h1>Statistics</h1>
       <h2>Executive Overview</h2>${s.overviewTable}
       <h2>Cost-control / Expense Ratio</h2>${s.ratioTable}
@@ -4668,8 +4724,23 @@ function exportPdfReport(){
     addSection('Property-wise Expense Breakdown', ['Property','Item','Category','Amount (BDT)'],
       computeExpenseBreakdown().map(r => [r.property, r.item, r.category, Math.round(r.total).toLocaleString('en-IN')]));
 
-    addSection('Expense Log', ['Date','Property','Item','Category','Amount','BDT Equiv'],
-      expenses.filter(e => e.month === currentMonth).map(e => [e.date ? fmtDate(e.date) : '', e.property||'', e.item||'', e.category||'', fmtReceived(e.amount,e.currency), fmtBdtEquivalent(e.amount,e.currency)]));
+    addSection('Expense Log', ['Date','Property','Item','Category','Amount','BDT Equiv','Paid From'],
+      expenses.filter(e => e.month === currentMonth).map(e => [e.date ? fmtDate(e.date) : '', e.property||'', e.item||'', e.category||'', fmtReceived(e.amount,e.currency), fmtBdtEquivalent(e.amount,e.currency), e.gateway||'']));
+
+    // ---- Fresh page for Statement ----
+    doc.addPage();
+    y = 15;
+    doc.setFontSize(16);
+    const sxPdf = statementExportData();
+    doc.text(`Statement — ${sxPdf.periodLabel}`, 14, y);
+    y += 12;
+    addSection('Account Balances', ['Account','Opening (BDT)','Total Credit (BDT)','Total Debit (BDT)','Closing (BDT)'],
+      sxPdf.accounts.map(a => [a.label, sxPdf.fmt(a.st.opening), sxPdf.fmt(a.st.totalCredit), sxPdf.fmt(a.st.totalDebit), sxPdf.fmt(a.st.closing)]));
+    sxPdf.accounts.forEach(a => {
+      addSection(a.label, ['Date','Particulars','Gateway','Property','Debit (BDT)','Credit (BDT)','Balance (BDT)'],
+        a.rows.map(r => [r.date ? fmtDate(r.date) : (r.total ? '' : '—'), r.particulars, r.via, r.property,
+          r.debit === null ? '—' : sxPdf.fmt(r.debit), r.credit === null ? '—' : sxPdf.fmt(r.credit), sxPdf.fmt(r.balance)]));
+    });
 
     // ---- Fresh page for Statistics ----
     doc.addPage();
