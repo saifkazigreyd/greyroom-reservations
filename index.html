@@ -527,6 +527,10 @@
         </div>
         <label>Notes</label>
         <textarea id="ex-notes" placeholder="Any extra detail (optional)"></textarea>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;font-weight:400;">
+          <input id="ex-personal" type="checkbox" style="width:auto;margin:0;">
+          <span>Personal — statement only <span style="color:#8f897d;font-size:11.5px;">(shows in the account statement, not counted as a Greyroom expense)</span></span>
+        </label>
         <button class="btn" onclick="addExpense()">Add expense</button>
 
         <details class="manage-props">
@@ -956,6 +960,10 @@
 
     <label>Notes</label>
     <textarea id="eex-notes" placeholder="Any extra detail (optional)"></textarea>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;font-weight:400;">
+          <input id="eex-personal" type="checkbox" style="width:auto;margin:0;">
+          <span>Personal — statement only <span style="color:#8f897d;font-size:11.5px;">(shows in the account statement, not counted as a Greyroom expense)</span></span>
+        </label>
 
     <div class="modal-actions">
       <button class="btn" onclick="saveEditExpense()">Save changes</button>
@@ -1768,6 +1776,23 @@ async function loadData(){
     });
   };
   tagLegacy(confirmed); tagLegacy(pending); tagLegacy(expenses); tagLegacy(handovers);
+
+  // One-time: the 3 Nov'26 service-charge payments (03 Nov) are personal — keep them in the
+  // statement, drop them from Greyroom expenses. Entries that already carry a statementOnly
+  // value (ticked or unticked by hand) are left alone.
+  const PERSONAL_NOV26 = [['urban neer', 9800], ['aurora residence', 17200], ['shanta vantage', 19200]];
+  let flaggedPersonal = false;
+  expenses.forEach(e => {
+    if(!e || 'statementOnly' in e) return;
+    if(normalizeMonthLabel(e.month) !== normalizeMonthLabel("November'26")) return;
+    if(!/service\s*charge/i.test(`${e.category || ''} ${e.item || ''}`)) return;
+    const amt = Math.round(toBdtNumber(e.amount, e.currency));
+    const prop = normalizeForMatch(e.property);
+    if(PERSONAL_NOV26.some(([p, a]) => p === prop && a === amt)){
+      e.statementOnly = true; e.editedAt = new Date().toISOString(); flaggedPersonal = true;
+    }
+  });
+  if(flaggedPersonal) await saveExpenses();
   if(migrated){
     await saveConfirmed(); await savePending(); await saveExpenses(); await saveHandovers();
   }
@@ -3290,12 +3315,13 @@ async function addExpense(){
   const qty = qtyRaw > 0 ? qtyRaw : undefined; // blank = read "12 pcs" from the item text if present
   const notes = document.getElementById('ex-notes').value.trim();
   const gateway = document.getElementById('ex-gateway').value;
+  const statementOnly = document.getElementById('ex-personal').checked;
 
   if(!amount || isNaN(parseFloat(amount))){ showToast('Enter a valid amount'); return; }
 
   const entry = {
     id: uid(), property, category, date, currency, amount, month: currentMonth,
-    item: item || category, qty, notes, gateway, addedBy: session.name, addedAt: new Date().toISOString()
+    item: item || category, qty, notes, gateway, statementOnly, addedBy: session.name, addedAt: new Date().toISOString()
   };
   expenses.unshift(entry);
   await saveExpenses();
@@ -3308,7 +3334,8 @@ async function addExpense(){
   document.getElementById('ex-qty').value = '';
   document.getElementById('ex-notes').value = '';
   document.getElementById('ex-date').value = '';
-  showToast('Expense logged');
+  document.getElementById('ex-personal').checked = false;
+  showToast(statementOnly ? 'Logged as personal — statement only' : 'Expense logged');
   logActivity(`logged an expense of ${fmtReceived(amount, currency)} for ${property} (${category})${gateway ? ' paid from ' + gateway : ''}`);
 }
 async function removeExpense(id){
@@ -3584,8 +3611,14 @@ function populateExpenseLogFilter(){
   if([...sel.options].some(o => o.value === current)) sel.value = current;
 }
 
+// "Personal — statement only" expenses: money that left a tracked account (so it stays in the
+// Statement tab) but is not a Greyroom business expense (so it's left out of every P&L total,
+// report, statistic and export expense table).
+function isStatementOnly(e){ return !!(e && e.statementOnly); }
+function bizExpenses(){ return expenses.filter(e => !isStatementOnly(e)); }
+
 function computeMonthlyRequisition(){
-  const monthScoped = expenses.filter(e => e.month === currentMonth);
+  const monthScoped = bizExpenses().filter(e => e.month === currentMonth);
   const groups = {}; // key -> { label, category, qty, amount, properties:Set }
   monthScoped.forEach(e => {
     const { baseItem, qty } = expenseItemQty(e);
@@ -3654,9 +3687,10 @@ function renderExpenseLog(){
     const actions = isViewer ? '' : `
       <button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="openEditExpense('${e.id}')">Edit</button>
       <button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="removeExpense('${e.id}')">Remove</button>`;
-    return `<tr>
+    const personal = isStatementOnly(e);
+    return `<tr${personal ? ' style="opacity:.6;" title="Personal — shows in the account statement only, not counted as a Greyroom expense"' : ''}>
       <td>${e.date ? fmtDate(e.date) : '—'}</td>
-      <td>${escapeHtml(e.item || e.category || '')}</td>
+      <td>${escapeHtml(e.item || e.category || '')}${personal ? ' <span style="font-size:10.5px;padding:1px 6px;border:1px solid var(--brass);border-radius:8px;color:var(--brass-bright);white-space:nowrap;">Personal · statement only</span>' : ''}</td>
       <td>${escapeHtml(e.category || '')}</td>
       <td>${fmtBdtEquivalent(e.amount, e.currency)}</td>
       <td>${escapeHtml(e.property || 'Unspecified')}</td>
@@ -3708,6 +3742,7 @@ function openEditExpense(id){
     egw.insertAdjacentHTML('beforeend', `<option>${escapeHtml(entry.gateway)}</option>`);
   }
   egw.value = entry.gateway || '';
+  document.getElementById('eex-personal').checked = !!entry.statementOnly;
 
   document.getElementById('editExpenseSub').textContent = `${entry.item || entry.category || 'Expense'} · ${entry.month || currentMonth}`;
   document.getElementById('editExpenseStatus').textContent = '';
@@ -3742,6 +3777,7 @@ async function saveEditExpense(){
   entry.item = item || category;
   entry.notes = document.getElementById('eex-notes').value.trim();
   entry.gateway = document.getElementById('eex-gateway').value;
+  entry.statementOnly = document.getElementById('eex-personal').checked;
   entry.editedBy = session.name;
   entry.editedAt = new Date().toISOString();
 
@@ -3760,7 +3796,7 @@ async function saveEditExpense(){
 function computeStatsOverview(monthKey){
   const mk = monthKey || currentMonth;
   const confirmedM = confirmed.filter(c => c.month === mk);
-  const expensesM = expenses.filter(e => e.month === mk);
+  const expensesM = bizExpenses().filter(e => e.month === mk);
   const handoversM = handovers.filter(h => h.month === mk);
   const totalSalesBDT = confirmedM.reduce((s,c) => s + toBdtNumber(c.amount, c.currency), 0);
   const totalExpenseBDT = expensesM.reduce((s,e) => s + toBdtNumber(e.amount, e.currency), 0);
@@ -4176,7 +4212,7 @@ function computeStatement(account, period){
     const qty = e.qty > 1 ? ` × ${e.qty}` : '';
     txns.push({
       month: e.month, mi: monthIdx(e.month), date: e.date || '', kind: 'debit',
-      particulars: `Expense — ${e.item || e.category || 'Expense'}${qty}${e.category && e.item && e.item !== e.category ? ' (' + e.category + ')' : ''}`, via: e.gateway,
+      particulars: `${isStatementOnly(e) ? 'Personal' : 'Expense'} — ${e.item || e.category || 'Expense'}${qty}${e.category && e.item && e.item !== e.category ? ' (' + e.category + ')' : ''}`, via: e.gateway,
       property: e.property || '', debit: amt, credit: 0
     });
   });
@@ -4337,7 +4373,7 @@ function computePropertySummary(monthKey){
     sales[key] = (sales[key] || 0) + toBdtNumber(c.amount, c.currency);
   });
   const expenseTotals = {};
-  expenses.filter(e => e.month === mk).forEach(e => {
+  bizExpenses().filter(e => e.month === mk).forEach(e => {
     const key = e.property || 'Unspecified';
     expenseTotals[key] = (expenseTotals[key] || 0) + toBdtNumber(e.amount, e.currency);
   });
@@ -4350,7 +4386,7 @@ function computePropertySummary(monthKey){
 function computeExpenseBreakdown(monthKey){
   const mk = monthKey || currentMonth;
   const groups = {}; // property -> { itemLabel -> { category, total } }
-  expenses.filter(e => e.month === mk).forEach(e => {
+  bizExpenses().filter(e => e.month === mk).forEach(e => {
     const property = e.property || 'Unspecified';
     const label = (e.item && e.item.trim()) || e.category || 'Other';
     if(!groups[property]) groups[property] = {};
@@ -4446,7 +4482,7 @@ function bookingRowsForExport(list){
   }));
 }
 function expenseRowsForExport(){
-  return expenses.filter(e => e.month === currentMonth).map(e => ({
+  return bizExpenses().filter(e => e.month === currentMonth).map(e => ({
     Date: e.date || '',
     Property: e.property || '',
     Item: e.item || '',
@@ -4588,7 +4624,7 @@ function buildReportSections(){
     handoverTable: tableHtml(['Property','Total Handover (BDT)'], handoverSummary.map(h => [h.property, 'BDT ' + Math.round(h.total).toLocaleString('en-IN')])),
     propertyTable: tableHtml(['Property','Sales (BDT)','Expense (BDT)','Revenue (BDT)'], props.map(p => [p.property, Math.round(p.sales).toLocaleString('en-IN'), Math.round(p.expense).toLocaleString('en-IN'), Math.round(p.revenue).toLocaleString('en-IN')])),
     breakdownTable: tableHtml(['Property','Item','Category','Amount (BDT)'], breakdown.map(r => [r.property, r.item, r.category, Math.round(r.total).toLocaleString('en-IN')])),
-    expenseTable: tableHtml(['Date','Property','Item','Category','Amount','BDT Equivalent','Paid From','Added By'], expenses.filter(e => e.month === currentMonth).map(e => [e.date ? fmtDate(e.date) : '', e.property||'', e.item||'', e.category||'', fmtReceived(e.amount,e.currency), fmtBdtEquivalent(e.amount,e.currency), e.gateway||'', e.addedBy||''])),
+    expenseTable: tableHtml(['Date','Property','Item','Category','Amount','BDT Equivalent','Paid From','Added By'], bizExpenses().filter(e => e.month === currentMonth).map(e => [e.date ? fmtDate(e.date) : '', e.property||'', e.item||'', e.category||'', fmtReceived(e.amount,e.currency), fmtBdtEquivalent(e.amount,e.currency), e.gateway||'', e.addedBy||''])),
 
     statementHtml: (() => {
       const sx = statementExportData();
@@ -4725,7 +4761,7 @@ function exportPdfReport(){
       computeExpenseBreakdown().map(r => [r.property, r.item, r.category, Math.round(r.total).toLocaleString('en-IN')]));
 
     addSection('Expense Log', ['Date','Property','Item','Category','Amount','BDT Equiv','Paid From'],
-      expenses.filter(e => e.month === currentMonth).map(e => [e.date ? fmtDate(e.date) : '', e.property||'', e.item||'', e.category||'', fmtReceived(e.amount,e.currency), fmtBdtEquivalent(e.amount,e.currency), e.gateway||'']));
+      bizExpenses().filter(e => e.month === currentMonth).map(e => [e.date ? fmtDate(e.date) : '', e.property||'', e.item||'', e.category||'', fmtReceived(e.amount,e.currency), fmtBdtEquivalent(e.amount,e.currency), e.gateway||'']));
 
     // ---- Fresh page for Statement ----
     doc.addPage();
