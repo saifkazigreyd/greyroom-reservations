@@ -237,6 +237,33 @@
   .insight-tag.good{background:rgba(79,121,66,0.18);color:var(--green);}
   .insight-tag.info{background:rgba(176,141,87,0.18);color:var(--brass-bright);}
   .rank-num{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--ink);border:1px solid var(--line);font-size:11px;color:#9a958a;margin-right:8px;flex-shrink:0;}
+
+  /* Weekly report tab */
+  .wr-top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin-bottom:18px;}
+  .wr-top h2{margin:0 0 4px;}
+  .wr-sub{font-size:12px;color:#9a958a;}
+  .wr-pick{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#9a958a;text-transform:uppercase;letter-spacing:0.6px;}
+  .wr-pick select{min-width:200px;}
+  .wr-lead{font-size:13.5px;line-height:1.6;color:#d8d2c5;margin:0 0 6px;}
+  .wr-lead b{color:var(--parchment);}
+  .wr-note{font-size:11.5px;color:#9a958a;margin:0 0 16px;min-height:1em;}
+  .kpi-sub.good{color:var(--green);} .kpi-sub.bad{color:var(--red);}
+  .wr-scroll{overflow-x:auto;}
+  .wr-chart{display:flex;align-items:flex-end;gap:18px;height:220px;padding:22px 4px 0;border-bottom:1px solid var(--line);}
+  .wr-week{flex:1;min-width:54px;display:flex;flex-direction:column;align-items:center;height:100%;cursor:pointer;opacity:0.5;}
+  .wr-week.sel{opacity:1;}
+  .wr-net{font-size:11px;color:var(--parchment);margin-bottom:4px;white-space:nowrap;}
+  .wr-bars{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px;}
+  .wr-bar{width:42%;max-width:34px;border-radius:3px 3px 0 0;min-height:1px;}
+  .wr-bar.s{background:var(--brass);} .wr-bar.e{background:var(--red);opacity:0.75;}
+  .wr-labels{display:flex;gap:18px;padding:6px 4px 0;}
+  .wr-labels span{flex:1;min-width:54px;text-align:center;font-size:11px;color:#9a958a;}
+  .wr-labels span.sel{color:var(--parchment);font-weight:600;}
+  #weeklyReportTable tbody tr{cursor:pointer;}
+  #weeklyReportTable tbody tr.sel td{color:var(--brass-bright);font-weight:600;}
+  #weeklyReportTable tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid #6b665c;}
+  .wr-notes{font-size:11.5px;color:#9a958a;margin-top:18px;}
+  .wr-notes ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 </style>
 </head>
 <body>
@@ -296,6 +323,7 @@
     <button class="tab-btn" data-tab="statement" onclick="switchTab('statement')">Statement</button>
     <button class="tab-btn" data-tab="statistics" onclick="switchTab('statistics')">Statistics</button>
     <button class="tab-btn" data-tab="analysis" onclick="switchTab('analysis')">Expense &amp; Revenue Analysis</button>
+    <button class="tab-btn" data-tab="report" onclick="switchTab('report')">Weekly Report</button>
     <button class="tab-btn" data-tab="admin" onclick="switchTab('admin')" id="adminTabBtn" style="display:none;">Manage access</button>
   </div>
 
@@ -775,6 +803,57 @@
       </div>
     </div>
 
+  </div>
+
+  <div id="tab-report" style="display:none;">
+    <div class="panel" style="margin-bottom:24px;">
+      <div class="wr-top">
+        <div>
+          <h2>Greyroom — Weekly Report</h2>
+          <div class="wr-sub">Week of <span id="wrWeekLabel">—</span> · All properties · Amounts in BDT</div>
+        </div>
+        <label class="wr-pick">Select week
+          <select id="wrWeekSelect" onchange="selectReportWeek(this.value)"></select>
+        </label>
+      </div>
+      <p class="wr-lead" id="wrLead">—</p>
+      <p class="wr-note" id="wrNote"></p>
+      <div class="kpi-grid" id="wrKpis"></div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:24px;">
+      <div class="panel">
+        <h2>Weeks of <span id="wrMonthLabel1">—</span>: sales vs expense</h2>
+        <div class="bar-legend">
+          <span><span class="legend-dot" style="background:var(--brass);"></span>Sales</span>
+          <span><span class="legend-dot" style="background:var(--red);opacity:0.75;"></span>Expense</span>
+          <span>Number above each week = net revenue · click a week to select it</span>
+        </div>
+        <div id="wrChart"></div>
+      </div>
+
+      <div class="panel">
+        <h2><span id="wrMonthLabel2">—</span> by week</h2>
+        <div class="table-wrap">
+          <table class="db-table" id="weeklyReportTable">
+            <thead><tr><th>Week</th><th>Days</th><th>Bookings</th><th>Sales</th><th>Expense</th><th>Net revenue</th></tr></thead>
+            <tbody id="wrBody"></tbody>
+            <tfoot id="wrFoot"></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <details class="wr-notes">
+      <summary>How these numbers are counted</summary>
+      <ul>
+        <li>Weeks follow the month: 1–7, 8–14, 15–21, 22–28, and 29 to the last day of the month, so the last week of a month has only 2 or 3 days.</li>
+        <li>Sales: confirmed bookings, counted in the week the guest checks in. A long stay is counted in full in its check-in week. USD is converted at 123 BDT per USD.</li>
+        <li>Expense: business expenses logged in Financials. An expense without a date counts in the week it was logged, kept inside its own month. Weeks before November'26 are rough for this reason.</li>
+        <li>Investment items and personal (statement-only) expenses are left out of expense. Cash handovers are not sales.</li>
+        <li>Net revenue = sales − expense. The report updates by itself whenever bookings or expenses change.</li>
+      </ul>
+    </details>
   </div>
 
   <div id="tab-admin" style="display:none;">
@@ -2366,6 +2445,8 @@ function refreshAllTabsForMonth(){
   const analysisVisible = document.getElementById('tab-analysis').style.display !== 'none';
   if(statsVisible) renderStatistics();
   if(analysisVisible) renderAnalysisTab();
+  const reportTab = document.getElementById('tab-report');
+  if(reportTab && reportTab.style.display !== 'none') renderWeeklyReport();
 }
 
 function switchMonth(m){
@@ -2398,9 +2479,11 @@ function switchTab(tab){
   document.getElementById('tab-statistics').style.display = tab === 'statistics' ? 'block' : 'none';
   document.getElementById('tab-analysis').style.display = tab === 'analysis' ? 'block' : 'none';
   document.getElementById('tab-admin').style.display = tab === 'admin' ? 'block' : 'none';
+  document.getElementById('tab-report').style.display = tab === 'report' ? 'block' : 'none';
   if(tab === 'statistics') renderStatistics();
   if(tab === 'analysis') renderAnalysisTab();
   if(tab === 'statement') renderStatement();
+  if(tab === 'report') renderWeeklyReport();
 }
 
 // ---------------- Properties ----------------
@@ -3805,6 +3888,132 @@ function computeStatsOverview(monthKey){
   const expenseRatio = totalSalesBDT > 0 ? (totalExpenseBDT / totalSalesBDT * 100) : 0;
   const totalHandover = handoversM.reduce((s,h) => s + toBdtNumber(h.amount, 'BDT'), 0);
   return { totalSalesBDT, totalExpenseBDT, netProfit, netMargin, expenseRatio, bookings: confirmedM.length, totalHandover };
+}
+
+// ---------------- Weekly report ----------------
+// Weeks follow the month: 1-7, 8-14, 15-21, 22-28, and 29 to the month's last day.
+// Sales = confirmed bookings by check-in date. Expense = business expenses (no statement-only,
+// no Investment) by their date, or, with no date, the day they were logged kept inside their month.
+const WR_FIRST = '2026-09-01';
+const WR_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+let wrSelectedWeek = null;
+
+function wrIso(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function wrParse(iso){ const m = String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2]-1, +m[3]) : null; }
+function wrLastDay(y, m){ return new Date(y, m+1, 0).getDate(); }
+function wrWeekStart(d){ return new Date(d.getFullYear(), d.getMonth(), Math.min(Math.floor((d.getDate()-1)/7), 4) * 7 + 1); }
+function wrMonthBounds(label){
+  const m = String(label||'').match(/^([A-Za-z]+)'(\d{2})$/);
+  if(!m) return null;
+  const mi = WR_MONTHS.findIndex(n => n.toLowerCase() === m[1].toLowerCase());
+  if(mi < 0) return null;
+  const y = 2000 + parseInt(m[2],10);
+  return [new Date(y, mi, 1), new Date(y, mi, wrLastDay(y, mi))];
+}
+function wrExpenseDate(e){
+  if(e.date){ const d = wrParse(e.date); if(d) return d; }
+  let d = wrParse(e.addedAt);
+  if(!d) return null;
+  const b = wrMonthBounds(e.month);
+  if(b){ if(d < b[0]) d = b[0]; if(d > b[1]) d = b[1]; }
+  return d;
+}
+
+function computeWeeklyReport(){
+  const first = wrParse(WR_FIRST);
+  const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const weeks = []; const byKey = {};
+  let w = first;
+  while(w <= today){
+    const y = w.getFullYear(), mo = w.getMonth(), day = w.getDate();
+    const endDay = day === 29 ? wrLastDay(y, mo) : day + 6;
+    const row = { key: wrIso(w), label: `${day}–${endDay} ${WR_MONTHS[mo].slice(0,3)} ${y}`, month: `${WR_MONTHS[mo]} ${y}`,
+                  days: endDay - day + 1, bookings: 0, sales: 0, expense: 0 };
+    weeks.push(row); byKey[row.key] = row;
+    w = new Date(y, mo, endDay + 1);
+  }
+  confirmed.forEach(c => {
+    let ci = String(c.checkin || '');
+    if(/^2029-/.test(ci)) ci = '2026' + ci.slice(4);   // known typo in one booking
+    const d = wrParse(ci); if(!d) return;
+    const row = byKey[wrIso(wrWeekStart(d))]; if(!row) return;
+    row.sales += toBdtNumber(c.amount, c.currency); row.bookings += 1;
+  });
+  bizExpenses().forEach(e => {
+    if(String(e.category || '').toLowerCase() === 'investment') return;
+    const d = wrExpenseDate(e); if(!d) return;
+    const row = byKey[wrIso(wrWeekStart(d))]; if(!row) return;
+    row.expense += toBdtNumber(e.amount, e.currency);
+  });
+  weeks.forEach(r => { r.sales = Math.round(r.sales); r.expense = Math.round(r.expense); r.net = r.sales - r.expense; });
+  return weeks;
+}
+
+function selectReportWeek(key){ wrSelectedWeek = key; renderWeeklyReport(); }
+
+function renderWeeklyReport(){
+  const sel = document.getElementById('wrWeekSelect');
+  if(!sel) return;
+  const weeks = computeWeeklyReport();
+  if(!weeks.length){ document.getElementById('wrLead').textContent = 'No weeks to show yet.'; return; }
+  let i = weeks.findIndex(w => w.key === wrSelectedWeek);
+  if(i < 0) i = weeks.length - 1;
+  const cur = weeks[i], prev = weeks[i-1] || null;
+  wrSelectedWeek = cur.key;
+  const fmt = v => 'BDT ' + Math.round(v).toLocaleString('en-IN');
+  const num = v => Math.round(v).toLocaleString('en-IN');
+  const pct = (a, b) => (prev && b !== 0) ? Math.round((a - b) / Math.abs(b) * 1000) / 10 : null;
+
+  // week picker, newest first, grouped by month
+  const groups = [];
+  weeks.slice().reverse().forEach(w => { let g = groups[groups.length-1]; if(!g || g.month !== w.month){ g = { month: w.month, weeks: [] }; groups.push(g); } g.weeks.push(w); });
+  sel.innerHTML = groups.map(g => `<optgroup label="${escapeHtml(g.month)}">` +
+    g.weeks.map(w => `<option value="${w.key}">${escapeHtml(w.label)}</option>`).join('') + '</optgroup>').join('');
+  sel.value = cur.key;
+
+  document.getElementById('wrWeekLabel').textContent = cur.label;
+  document.getElementById('wrMonthLabel1').textContent = cur.month;
+  document.getElementById('wrMonthLabel2').textContent = cur.month;
+  const netChg = pct(cur.net, prev ? prev.net : 0);
+  document.getElementById('wrLead').innerHTML =
+    `In <b>${escapeHtml(cur.label)}</b> Greyroom made <b>${fmt(cur.sales)}</b> in sales against <b>${fmt(cur.expense)}</b> in expenses, leaving <b>${fmt(cur.net)}</b> net revenue` +
+    (netChg == null ? '.' : ` (${netChg >= 0 ? 'up' : 'down'} ${Math.abs(netChg)}% vs the week before).`);
+  const short = cur.days < 7 ? `${cur.label} has only ${cur.days} days` : (prev && prev.days < 7 ? `the week before (${prev.label}) has only ${prev.days} days` : '');
+  document.getElementById('wrNote').textContent = short ? `Note: ${short}, so the % change is not like for like.` : '';
+
+  const card = (label, value, chg, goodSign, extraClass) => {
+    let sub = '—', cls = '';
+    if(chg != null){ sub = (chg > 0 ? '+' : '') + chg + '% vs ' + prev.label; if(chg !== 0) cls = chg * goodSign > 0 ? 'good' : 'bad'; }
+    return `<div class="kpi-card"><div class="kpi-label">${label}</div><div class="kpi-value ${extraClass||''}">${fmt(value)}</div><div class="kpi-sub ${cls}">${escapeHtml(sub)}</div></div>`;
+  };
+  document.getElementById('wrKpis').innerHTML =
+    card('Sales', cur.sales, pct(cur.sales, prev ? prev.sales : 0), 1) +
+    card('Expense', cur.expense, pct(cur.expense, prev ? prev.expense : 0), -1) +
+    card('Net revenue (sales − expense)', cur.net, netChg, 1, cur.net >= 0 ? 'good' : 'bad') +
+    `<div class="kpi-card"><div class="kpi-label">Bookings</div><div class="kpi-value">${cur.bookings}</div><div class="kpi-sub">${cur.days} days</div></div>`;
+
+  // month chart + table
+  const monthWeeks = weeks.filter(w => w.month === cur.month);
+  const maxVal = Math.max(1, ...monthWeeks.map(w => Math.max(w.sales, w.expense)));
+  const shortNum = v => (Math.abs(v) >= 1000 ? Math.round(v/1000).toLocaleString('en-IN') + 'K' : String(v));
+  document.getElementById('wrChart').innerHTML =
+    `<div class="wr-scroll"><div class="wr-chart">` + monthWeeks.map(w => `
+      <div class="wr-week ${w.key === cur.key ? 'sel' : ''}" onclick="selectReportWeek('${w.key}')" title="${escapeHtml(w.label)}: sales ${fmt(w.sales)}, expense ${fmt(w.expense)}, net ${fmt(w.net)}">
+        <div class="wr-net">${shortNum(w.net)}</div>
+        <div class="wr-bars">
+          <div class="wr-bar s" style="height:${(w.sales/maxVal*100).toFixed(1)}%;"></div>
+          <div class="wr-bar e" style="height:${(w.expense/maxVal*100).toFixed(1)}%;"></div>
+        </div>
+      </div>`).join('') + `</div>` +
+    `<div class="wr-labels">` + monthWeeks.map(w => `<span class="${w.key === cur.key ? 'sel' : ''}">${escapeHtml(w.label.split(' ').slice(0,2).join(' '))}</span>`).join('') + `</div></div>`;
+
+  document.getElementById('wrBody').innerHTML = monthWeeks.map(w => `
+    <tr class="${w.key === cur.key ? 'sel' : ''}" onclick="selectReportWeek('${w.key}')">
+      <td>${escapeHtml(w.label)}</td><td>${w.days}</td><td>${w.bookings}</td>
+      <td>${num(w.sales)}</td><td>${num(w.expense)}</td><td>${num(w.net)}</td>
+    </tr>`).join('');
+  const t = monthWeeks.reduce((a, w) => ({ days: a.days + w.days, bookings: a.bookings + w.bookings, sales: a.sales + w.sales, expense: a.expense + w.expense, net: a.net + w.net }), { days: 0, bookings: 0, sales: 0, expense: 0, net: 0 });
+  document.getElementById('wrFoot').innerHTML = `<tr><td>Month total</td><td>${t.days}</td><td>${t.bookings}</td><td>${num(t.sales)}</td><td>${num(t.expense)}</td><td>${num(t.net)}</td></tr>`;
 }
 
 function renderStatistics(){
