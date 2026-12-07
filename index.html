@@ -884,7 +884,8 @@
       <summary>How these numbers are counted</summary>
       <ul>
         <li>Weeks follow the month: 1–7, 8–14, 15–21, 22–28, and 29 to the last day of the month, so the last week of a month has only 2 or 3 days.</li>
-        <li>Sales: confirmed bookings, counted in the week the guest checks in. A long stay is counted in full in its check-in week. USD is converted at 123 BDT per USD.</li>
+        <li>Sales: confirmed bookings, counted in the week the guest checks in. A long stay is counted in full in its check-in week. A booking whose check-in falls outside the month it is filed under (e.g. checked in 30 Nov, filed under December'26) counts in the nearest week of that month, so month totals match the Reservations tab. USD is converted at 123 BDT per USD.</li>
+        <li>The week list runs to the end of the current month. Upcoming weeks show bookings already confirmed for them.</li>
         <li>Expense: business expenses logged in Financials. An expense without a date counts in the week it was logged, kept inside its own month. Weeks before November'26 are rough for this reason.</li>
         <li>Investment items and personal (statement-only) expenses are left out of expense. Cash handovers are not sales.</li>
         <li>Net revenue = sales − expense. The report updates by itself whenever bookings or expenses change.</li>
@@ -3970,21 +3971,24 @@ function setReportView(v){ wrView = v; renderWeeklyReport(); }
 
 function computeWeeklyReport(){
   const first = wrParse(WR_FIRST);
-  const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const now = new Date();
+  const lastShown = new Date(now.getFullYear(), now.getMonth() + 1, 0);   // through the end of this month
   const weeks = []; const byKey = {};
   let w = first;
-  while(w <= today){
+  while(w <= lastShown){
     const y = w.getFullYear(), mo = w.getMonth(), day = w.getDate();
     const endDay = day === 29 ? wrLastDay(y, mo) : day + 6;
-    const row = { key: wrIso(w), label: `${day}–${endDay} ${WR_MONTHS[mo].slice(0,3)} ${y}`, month: `${WR_MONTHS[mo]} ${y}`,
+    const row = { key: wrIso(w), end: wrIso(new Date(y, mo, endDay)), label: `${day}–${endDay} ${WR_MONTHS[mo].slice(0,3)} ${y}`, month: `${WR_MONTHS[mo]} ${y}`,
                   days: endDay - day + 1, bookings: 0, sales: 0, expense: 0, props: {}, cats: {} };
     weeks.push(row); byKey[row.key] = row;
     w = new Date(y, mo, endDay + 1);
   }
   confirmed.forEach(c => {
-    let ci = String(c.checkin || '');
-    if(/^2029-/.test(ci)) ci = '2026' + ci.slice(4);   // known typo in one booking
-    const d = wrParse(ci); if(!d) return;
+    let d = wrParse(c.checkin); if(!d) return;
+    // A booking counts in the month it is filed under: a check-in outside that month
+    // (e.g. 30 Nov filed under December'26) moves to the nearest week of that month.
+    const b = wrMonthBounds(c.month);
+    if(b){ if(d < b[0]) d = b[0]; if(d > b[1]) d = b[1]; }
     const row = byKey[wrIso(wrWeekStart(d))]; if(!row) return;
     const amt = toBdtNumber(c.amount, c.currency);
     row.sales += amt; row.bookings += 1;
@@ -4011,7 +4015,9 @@ function renderWeeklyReport(){
   if(!sel) return;
   const weeks = computeWeeklyReport();
   if(!weeks.length){ document.getElementById('wrLead').textContent = 'No weeks to show yet.'; return; }
+  const todayIso = wrIso(new Date());
   let i = weeks.findIndex(w => w.key === wrSelectedWeek);
+  if(i < 0) i = weeks.findIndex(w => w.key <= todayIso && todayIso <= w.end);
   if(i < 0) i = weeks.length - 1;
   const cur = weeks[i], prev = weeks[i-1] || null;
   wrSelectedWeek = cur.key;
@@ -4023,7 +4029,7 @@ function renderWeeklyReport(){
   const groups = [];
   weeks.slice().reverse().forEach(w => { let g = groups[groups.length-1]; if(!g || g.month !== w.month){ g = { month: w.month, weeks: [] }; groups.push(g); } g.weeks.push(w); });
   sel.innerHTML = groups.map(g => `<optgroup label="${escapeHtml(g.month)}">` +
-    g.weeks.map(w => `<option value="${w.key}">${escapeHtml(w.label)}</option>`).join('') + '</optgroup>').join('');
+    g.weeks.map(w => `<option value="${w.key}">${escapeHtml(w.label)}${w.key > todayIso ? ' (upcoming)' : (w.end >= todayIso ? ' (this week)' : '')}</option>`).join('') + '</optgroup>').join('');
   sel.value = cur.key;
 
   document.getElementById('wrWeekLabel').textContent = cur.label;
@@ -4034,7 +4040,11 @@ function renderWeeklyReport(){
     `In <b>${escapeHtml(cur.label)}</b> Greyroom made <b>${fmt(cur.sales)}</b> in sales against <b>${fmt(cur.expense)}</b> in expenses, leaving <b>${fmt(cur.net)}</b> net revenue` +
     (netChg == null ? '.' : ` (${netChg >= 0 ? 'up' : 'down'} ${Math.abs(netChg)}% vs the week before).`);
   const short = cur.days < 7 ? `${cur.label} has only ${cur.days} days` : (prev && prev.days < 7 ? `the week before (${prev.label}) has only ${prev.days} days` : '');
-  document.getElementById('wrNote').textContent = short ? `Note: ${short}, so the % change is not like for like.` : '';
+  const notes = [];
+  if(cur.key > todayIso) notes.push('This week has not started yet: it shows the bookings already confirmed for it.');
+  else if(cur.end >= todayIso) notes.push('This week is still running, so its numbers will change.');
+  if(short) notes.push(`${short.charAt(0).toUpperCase() + short.slice(1)}, so the % change is not like for like.`);
+  document.getElementById('wrNote').textContent = notes.length ? 'Note: ' + notes.join(' ') : '';
 
   const card = (label, value, chg, goodSign, extraClass) => {
     let sub = '—', cls = '';
