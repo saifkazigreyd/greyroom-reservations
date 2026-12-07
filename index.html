@@ -263,6 +263,15 @@
   #weeklyReportTable tbody tr.sel td{color:var(--brass-bright);font-weight:600;}
   #weeklyReportTable tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid #6b665c;}
   .wr-notes{font-size:11.5px;color:#9a958a;margin-top:18px;}
+  .wr-controls{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;}
+  .wr-view{display:flex;gap:6px;}
+  .wr-view .month-pill{margin:0;}
+  .wr-catrow{display:grid;grid-template-columns:minmax(90px,140px) 1fr 150px;gap:10px;align-items:center;font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--line);}
+  .wr-catrow b{color:var(--parchment);font-weight:500;}
+  .wr-catrow .amt{text-align:right;white-space:nowrap;color:#d8d2c5;}
+  .wr-catrow .amt small{color:#7a756a;margin-left:6px;}
+  .wr-cattotal{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:var(--parchment);padding-top:10px;}
+  #wrPropTable tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid #6b665c;}
   .wr-notes ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 </style>
 </head>
@@ -812,13 +821,40 @@
           <h2>Greyroom — Weekly Report</h2>
           <div class="wr-sub">Week of <span id="wrWeekLabel">—</span> · All properties · Amounts in BDT</div>
         </div>
-        <label class="wr-pick">Select week
-          <select id="wrWeekSelect" onchange="selectReportWeek(this.value)"></select>
-        </label>
+        <div class="wr-controls">
+          <label class="wr-pick">Report
+            <span class="wr-view">
+              <button class="month-pill active" id="wrViewSummary" onclick="setReportView('summary')">Summary</button>
+              <button class="month-pill" id="wrViewDetailed" onclick="setReportView('detailed')">Detailed</button>
+            </span>
+          </label>
+          <label class="wr-pick">Select week
+            <select id="wrWeekSelect" onchange="selectReportWeek(this.value)"></select>
+          </label>
+        </div>
       </div>
       <p class="wr-lead" id="wrLead">—</p>
       <p class="wr-note" id="wrNote"></p>
       <div class="kpi-grid" id="wrKpis"></div>
+    </div>
+
+    <div id="wrDetail" style="display:none;margin-bottom:24px;">
+      <div style="display:flex;flex-direction:column;gap:24px;">
+        <div class="panel">
+          <h2>By property — <span class="wrWeekLabelD">—</span></h2>
+          <div class="table-wrap">
+            <table class="db-table" id="wrPropTable">
+              <thead><tr><th>Property</th><th>Bookings</th><th>Sales</th><th>Expense</th><th>Net revenue</th></tr></thead>
+              <tbody id="wrPropBody"></tbody>
+              <tfoot id="wrPropFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>Expense by category — <span class="wrWeekLabelD">—</span></h2>
+          <div id="wrCatList"></div>
+        </div>
+      </div>
     </div>
 
     <div style="display:flex;flex-direction:column;gap:24px;">
@@ -852,6 +888,7 @@
         <li>Expense: business expenses logged in Financials. An expense without a date counts in the week it was logged, kept inside its own month. Weeks before November'26 are rough for this reason.</li>
         <li>Investment items and personal (statement-only) expenses are left out of expense. Cash handovers are not sales.</li>
         <li>Net revenue = sales − expense. The report updates by itself whenever bookings or expenses change.</li>
+        <li>Detailed view: property is as recorded on each booking and expense ("Greyroom" covers the four rooms). Expense categories are as logged in Financials; "Utility" is counted with "Utilities".</li>
       </ul>
     </details>
   </div>
@@ -3919,6 +3956,18 @@ function wrExpenseDate(e){
   return d;
 }
 
+function wrProp(row, name){
+  const k = String(name || '').trim() || 'Unspecified';
+  return row.props[k] || (row.props[k] = { property: k, bookings: 0, sales: 0, expense: 0 });
+}
+function wrCategory(c){
+  const k = String(c || '').trim();
+  if(!k) return 'Other';
+  return k.toLowerCase() === 'utility' ? 'Utilities' : k;
+}
+let wrView = 'summary';
+function setReportView(v){ wrView = v; renderWeeklyReport(); }
+
 function computeWeeklyReport(){
   const first = wrParse(WR_FIRST);
   const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -3928,7 +3977,7 @@ function computeWeeklyReport(){
     const y = w.getFullYear(), mo = w.getMonth(), day = w.getDate();
     const endDay = day === 29 ? wrLastDay(y, mo) : day + 6;
     const row = { key: wrIso(w), label: `${day}–${endDay} ${WR_MONTHS[mo].slice(0,3)} ${y}`, month: `${WR_MONTHS[mo]} ${y}`,
-                  days: endDay - day + 1, bookings: 0, sales: 0, expense: 0 };
+                  days: endDay - day + 1, bookings: 0, sales: 0, expense: 0, props: {}, cats: {} };
     weeks.push(row); byKey[row.key] = row;
     w = new Date(y, mo, endDay + 1);
   }
@@ -3937,13 +3986,19 @@ function computeWeeklyReport(){
     if(/^2029-/.test(ci)) ci = '2026' + ci.slice(4);   // known typo in one booking
     const d = wrParse(ci); if(!d) return;
     const row = byKey[wrIso(wrWeekStart(d))]; if(!row) return;
-    row.sales += toBdtNumber(c.amount, c.currency); row.bookings += 1;
+    const amt = toBdtNumber(c.amount, c.currency);
+    row.sales += amt; row.bookings += 1;
+    const pr = wrProp(row, c.property); pr.sales += amt; pr.bookings += 1;
   });
   bizExpenses().forEach(e => {
     if(String(e.category || '').toLowerCase() === 'investment') return;
     const d = wrExpenseDate(e); if(!d) return;
     const row = byKey[wrIso(wrWeekStart(d))]; if(!row) return;
-    row.expense += toBdtNumber(e.amount, e.currency);
+    const amt = toBdtNumber(e.amount, e.currency);
+    row.expense += amt;
+    wrProp(row, e.property).expense += amt;
+    const cat = wrCategory(e.category);
+    row.cats[cat] = (row.cats[cat] || 0) + amt;
   });
   weeks.forEach(r => { r.sales = Math.round(r.sales); r.expense = Math.round(r.expense); r.net = r.sales - r.expense; });
   return weeks;
@@ -4013,7 +4068,36 @@ function renderWeeklyReport(){
       <td>${num(w.sales)}</td><td>${num(w.expense)}</td><td>${num(w.net)}</td>
     </tr>`).join('');
   const t = monthWeeks.reduce((a, w) => ({ days: a.days + w.days, bookings: a.bookings + w.bookings, sales: a.sales + w.sales, expense: a.expense + w.expense, net: a.net + w.net }), { days: 0, bookings: 0, sales: 0, expense: 0, net: 0 });
+  renderWeeklyReportDetail(cur, fmt, num);
   document.getElementById('wrFoot').innerHTML = `<tr><td>Month total</td><td>${t.days}</td><td>${t.bookings}</td><td>${num(t.sales)}</td><td>${num(t.expense)}</td><td>${num(t.net)}</td></tr>`;
+}
+
+function renderWeeklyReportDetail(cur, fmt, num){
+  const detailed = wrView === 'detailed';
+  document.getElementById('wrViewSummary').classList.toggle('active', !detailed);
+  document.getElementById('wrViewDetailed').classList.toggle('active', detailed);
+  document.getElementById('wrDetail').style.display = detailed ? 'block' : 'none';
+  if(!detailed) return;
+  document.querySelectorAll('.wrWeekLabelD').forEach(el => { el.textContent = cur.label; });
+
+  const props = Object.values(cur.props).map(p => ({ ...p, net: Math.round(p.sales) - Math.round(p.expense) }))
+    .sort((a, b) => b.sales - a.sales || b.expense - a.expense);
+  document.getElementById('wrPropBody').innerHTML = props.length ? props.map(p => `
+    <tr><td>${escapeHtml(p.property)}</td><td>${p.bookings}</td><td>${num(p.sales)}</td><td>${num(p.expense)}</td>
+    <td style="color:${p.net < 0 ? 'var(--red)' : 'inherit'};">${num(p.net)}</td></tr>`).join('')
+    : '<tr><td colspan="5" style="color:#7a756a;">No bookings or expenses this week.</td></tr>';
+  document.getElementById('wrPropFoot').innerHTML = `<tr><td>Total</td><td>${cur.bookings}</td><td>${num(cur.sales)}</td><td>${num(cur.expense)}</td><td>${num(cur.net)}</td></tr>`;
+
+  const cats = Object.entries(cur.cats).map(([category, amount]) => ({ category, amount: Math.round(amount) }))
+    .filter(c => c.amount !== 0).sort((a, b) => b.amount - a.amount);
+  const maxCat = Math.max(1, ...cats.map(c => c.amount));
+  document.getElementById('wrCatList').innerHTML = cats.length ? cats.map(c => `
+    <div class="wr-catrow">
+      <b>${escapeHtml(c.category)}</b>
+      <div class="bar-track"><div class="bar-fill-expense" style="width:${(c.amount / maxCat * 100).toFixed(1)}%;"></div></div>
+      <div class="amt">${fmt(c.amount)}<small>${cur.expense ? (c.amount / cur.expense * 100).toFixed(1) : '0.0'}%</small></div>
+    </div>`).join('') + `<div class="wr-cattotal"><span>Total expense</span><span>${fmt(cur.expense)}</span></div>`
+    : '<div class="empty">No expenses logged this week.</div>';
 }
 
 function renderStatistics(){
