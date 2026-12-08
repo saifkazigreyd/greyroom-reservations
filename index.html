@@ -266,6 +266,9 @@
   .wr-controls{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;}
   .wr-view{display:flex;gap:6px;}
   .wr-view .month-pill{margin:0;}
+  .cat-pl th.num,.cat-pl td.num{text-align:right;white-space:nowrap;}
+  .cat-pl tr.zero td{color:#6f6a60;}
+  .cat-pl tfoot td{font-weight:600;color:var(--brass-bright);border-top:2px solid var(--brass);}
   .wr-catrow{display:grid;grid-template-columns:minmax(90px,140px) 1fr 150px;gap:10px;align-items:center;font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--line);}
   .wr-catrow b{color:var(--parchment);font-weight:500;}
   .wr-catrow .amt{text-align:right;white-space:nowrap;color:#d8d2c5;}
@@ -509,29 +512,20 @@
         <label>Property</label>
         <select id="ex-property"></select>
         <div class="row2">
-          <div><label>Category</label>
-            <select id="ex-category">
-              <option>Maintenance</option>
-              <option>Utilities</option>
-              <option>Staff / Labor</option>
-              <option>Guest Amenities</option>
-              <option>Cleaning</option>
-              <option>Supplies</option>
-              <option>Commission</option>
-              <option>Other</option>
+          <div><label>Category <span style="color:#8f897d;font-size:11px;font-weight:400;">(purchase = Supplies · for future = Investment, statement only)</span></label>
+            <select id="ex-category" title="Supplies = anything we purchase. Investment = bought now for future use.">
               <option>Salary</option>
-              <option>Repair</option>
-              <option>Consumable items</option>
+              <option>Maintenance</option>
+              <option>Supplies</option>
               <option>Investment</option>
               <option>Utility</option>
               <option>Service charge</option>
               <option>Transport</option>
-              <option>Miscellaneous</option>
               <option>Wash</option>
               <option>Lunch</option>
               <option>Refund</option>
+              <option>Commission</option>
               <option>Bkash Fee</option>
-              <option>N/A</option>
             </select>
           </div>
           <div><label>Date</label><input id="ex-date" type="date"></div>
@@ -613,6 +607,14 @@
               <tbody id="propertyReportBody"></tbody>
             </table>
           </div>
+        </div>
+
+        <div class="panel">
+          <h2>Category-wise expense breakdown (P&amp;L) — <span id="catPlMonth">—</span></h2>
+          <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+            Every expense this month by category and property. <b style="color:var(--brass-bright);">Supplies</b> = everything purchased. <b style="color:var(--brass-bright);">Investment</b> (bought now for future use) is not an expense: it only shows in the Statement tab, under the account it was paid from. To change a category, use the dropdown in the Expense log below, or Edit.
+          </div>
+          <div id="catPlTable"></div>
         </div>
 
         <div class="panel">
@@ -851,7 +853,7 @@
           </div>
         </div>
         <div class="panel">
-          <h2>Expense by category — <span class="wrWeekLabelD">—</span></h2>
+          <h2>Category-wise expense breakdown (P&amp;L) — <span class="wrWeekLabelD">—</span></h2>
           <div id="wrCatList"></div>
         </div>
       </div>
@@ -887,9 +889,9 @@
         <li>Sales: confirmed bookings, counted in the week the guest checks in. A long stay is counted in full in its check-in week. A booking whose check-in falls outside the month it is filed under (e.g. checked in 30 Nov, filed under December'26) counts in the nearest week of that month, so month totals match the Reservations tab. USD is converted at 123 BDT per USD.</li>
         <li>The week list runs to the end of the current month. Upcoming weeks show bookings already confirmed for them.</li>
         <li>Expense: business expenses logged in Financials. An expense without a date counts in the week it was logged, kept inside its own month. Weeks before November'26 are rough for this reason.</li>
-        <li>Investment items and personal (statement-only) expenses are left out of expense. Cash handovers are not sales.</li>
+        <li>Investment and personal (statement-only) expenses are left out of expense; they only show in the Statement tab. Cash handovers are not sales.</li>
         <li>Net revenue = sales − expense. The report updates by itself whenever bookings or expenses change.</li>
-        <li>Detailed view: property is as recorded on each booking and expense ("Greyroom" covers the four rooms). Expense categories are as logged in Financials; "Utility" is counted with "Utilities".</li>
+        <li>Detailed view: property is as recorded on each booking and expense ("Greyroom" covers the four rooms). Expense categories are the P&amp;L categories (Salary, Maintenance, Supplies, Utility, Service charge, Transport, Wash, Lunch, Refund, Commission, Bkash Fee). Change one from the Expense log in Financials and the report updates.</li>
       </ul>
     </details>
   </div>
@@ -1334,7 +1336,7 @@ const OUTBOX_KEY = 'greyroom-outbox';
 const LIVE_SYNC_INTERVAL_MS = 120000;
 const LIST_KEYS = ['greyroom:pending', 'greyroom:confirmed', 'greyroom:expenses', 'greyroom:handovers'];
 const listGet = { 'greyroom:pending': () => pending, 'greyroom:confirmed': () => confirmed, 'greyroom:expenses': () => expenses, 'greyroom:handovers': () => handovers };
-const listSet = { 'greyroom:pending': v => { pending = v; }, 'greyroom:confirmed': v => { confirmed = v; }, 'greyroom:expenses': v => { expenses = v; }, 'greyroom:handovers': v => { handovers = v; } };
+const listSet = { 'greyroom:pending': v => { pending = v; }, 'greyroom:confirmed': v => { confirmed = v; }, 'greyroom:expenses': v => { normalizeExpenseCategories(v); expenses = v; }, 'greyroom:handovers': v => { handovers = v; } };
 let lastServerIds = {};   // key -> Set of record ids last seen on the server (lets us tell "deleted elsewhere" from "added here")
 let _pulling = false;
 let _liveSyncTimer = null;
@@ -1842,6 +1844,7 @@ async function loadData(){
 
   const expRes = await storageGet('greyroom:expenses');
   expenses = expRes && expRes.value ? JSON.parse(expRes.value) : [];
+  const _catFixed = normalizeExpenseCategories(expenses);
 
   const handRes = await storageGet('greyroom:handovers');
   handovers = handRes && handRes.value ? JSON.parse(handRes.value) : [];
@@ -1870,6 +1873,8 @@ async function loadData(){
   if(monthsChanged) await saveMonths();
 
   currentMonth = months[months.length - 1];
+  // One-time move of old categories onto the 12 P&L categories, saved back for everyone.
+  if(_catFixed && !isViewer) saveExpenses();
 
   // Remember what the server held at boot (before this device's unsynced changes were laid on top),
   // so later saves can tell "added here" from "deleted elsewhere".
@@ -2099,15 +2104,86 @@ function parseExcelDateToISO(val){
   return '';
 }
 
+// The 12 P&L expense categories (same order as the category-wise P&L breakdown).
+// Supplies = anything purchased for the properties. Investment = bought now for future use.
+const EXPENSE_CATEGORIES = ['Salary','Maintenance','Supplies','Investment','Utility','Service charge','Transport','Wash','Lunch','Refund','Commission','Bkash Fee'];
+
 function categorizeExpenseItem(name){
-  const n = name.toLowerCase();
-  if(/salary|allowance/.test(n)) return 'Staff / Labor';
-  if(/electric|gas\s*bill|internet|water\s*bill|\bbill\b/.test(n)) return 'Utilities';
-  if(/repair|servicing|pipe|switch|chabi|remote|lock/.test(n)) return 'Maintenance';
-  if(/shower gel|shampoo|\bsoap\b|toilet tissue|facial tissue|\btissue\b|good night|sandal|toothbrush|amenit/.test(n)) return 'Guest Amenities';
-  if(/wash|aerosol|freshener|cleaner|poly|harpic|dustbin|sofa cover|off day/.test(n)) return 'Cleaning';
-  if(/payment|charge|commission/.test(n)) return 'Other';
-  return 'Supplies';
+  const n = String(name || '').toLowerCase();
+  if(/salary|allowance|wage|bonus/.test(n)) return 'Salary';
+  if(/service\s*charge/.test(n)) return 'Service charge';
+  if(/b-?kash/.test(n) && /fee|charge|cost|cash\s*out/.test(n)) return 'Bkash Fee';
+  if(/commission/.test(n)) return 'Commission';
+  if(/refund/.test(n)) return 'Refund';
+  if(/lunch|dinner|breakfast|\bmeal\b|nasta/.test(n)) return 'Lunch';
+  if(/laundry|dry\s*clean|(sheet|towel|linen|curtain|blanket|cover|pillow)s?\s*wash|wash(ing)?\s*(bill|charge|cost)|^\s*wash\s*$/.test(n)) return 'Wash';
+  if(/transport|rickshaw|\bcng\b|uber|pathao|\bvan\b|\bfare\b|\bbus\b|courier|delivery\s*charge/.test(n)) return 'Transport';
+  if(/electric|current\s*bill|gas\s*bill|internet|wifi|wi-fi|water\s*bill|\bwasa\b|dish\s*bill|\bbill\b|meter\s*recharge|prepaid/.test(n)) return 'Utility';
+  if(/repair|servicing|maintenance|mistri|plumber|electrician|\bfix/.test(n)) return 'Maintenance';
+  return 'Supplies';   // every purchase is Supplies
+}
+
+// Old category names → the 12 P&L categories. Anything unknown (Other, Cleaning, Miscellaneous,
+// N/A, blank) is decided from the item name; purchases end up in Supplies.
+const LEGACY_EXPENSE_CATEGORY = {
+  'salary':'Salary', 'staff / labor':'Salary', 'staff/labor':'Salary',
+  'maintenance':'Maintenance', 'repair':'Maintenance',
+  'supplies':'Supplies', 'guest amenities':'Supplies', 'consumable items':'Supplies',
+  'investment':'Investment', 'utility':'Utility', 'utilities':'Utility',
+  'service charge':'Service charge', 'transport':'Transport', 'wash':'Wash', 'lunch':'Lunch',
+  'refund':'Refund', 'commission':'Commission', 'bkash fee':'Bkash Fee'
+};
+function normalizeExpenseCategory(cat, item){
+  const k = String(cat || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if(LEGACY_EXPENSE_CATEGORY[k]) return LEGACY_EXPENSE_CATEGORY[k];
+  return categorizeExpenseItem(item || cat || '');
+}
+function normalizeExpenseCategories(list){
+  let changed = 0;
+  (list || []).forEach(e => {
+    if(!e) return;
+    const c = normalizeExpenseCategory(e.category, e.item);
+    if(c !== e.category){ e.category = c; changed++; }
+  });
+  return changed;
+}
+
+// Category × property table, as in the P&L: one row per category, one column per property,
+// then Total and % of total. Rows with nothing still show, with "–".
+function computeCategoryBreakdown(list){
+  const cells = {}, colTot = {}, rowTot = {}; let grand = 0; const seen = [];
+  (list || []).forEach(e => {
+    const amt = toBdtNumber(e.amount, e.currency); if(!amt) return;
+    const p = canonicalProperty(e.property) || 'Unspecified';
+    const c = normalizeExpenseCategory(e.category, e.item);
+    if(!seen.includes(p)) seen.push(p);
+    cells[c] = cells[c] || {};
+    cells[c][p] = (cells[c][p] || 0) + amt;
+    colTot[p] = (colTot[p] || 0) + amt;
+    rowTot[c] = (rowTot[c] || 0) + amt;
+    grand += amt;
+  });
+  const order = p => { const i = properties.indexOf(p); return i < 0 ? 999 : i; };
+  const props = seen.sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  return { props, cats: EXPENSE_CATEGORIES.filter(c => c !== 'Investment'), cells, colTot, rowTot, grand };
+}
+function categoryBreakdownRows(bd){
+  const f = v => v ? Math.round(v).toLocaleString('en-IN') : '–';
+  const pct = v => bd.grand ? (v / bd.grand * 100).toFixed(2) + '%' : '0.00%';
+  const headers = ['Category', ...bd.props, 'Total', '% of total'];
+  const rows = bd.cats.map(c => [c, ...bd.props.map(p => f((bd.cells[c] || {})[p])), f(bd.rowTot[c]), pct(bd.rowTot[c] || 0)]);
+  const total = ['TOTAL EXPENSE', ...bd.props.map(p => f(bd.colTot[p])), f(bd.grand), bd.grand ? '100.00%' : '0.00%'];
+  return { headers, rows, total };
+}
+function categoryBreakdownTableHtml(list){
+  const bd = computeCategoryBreakdown(list);
+  if(!bd.grand) return '<div class="empty">No expenses logged for this period.</div>';
+  const t = categoryBreakdownRows(bd);
+  return `<div class="table-wrap"><table class="db-table cat-pl">
+    <thead><tr>${t.headers.map((h, i) => `<th${i ? ' class="num"' : ''}>${escapeHtml(h)}</th>`).join('')}</tr></thead>
+    <tbody>${t.rows.map(r => `<tr${r[r.length - 2] === '–' ? ' class="zero"' : ''}>${r.map((v, i) => `<td${i ? ' class="num"' : ''}>${escapeHtml(v)}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr>${t.total.map((v, i) => `<td${i ? ' class="num"' : ''}>${escapeHtml(v)}</td>`).join('')}</tr></tfoot>
+  </table></div>`;
 }
 
 function findExpenseBlocksInSheet(rows){
@@ -3735,7 +3811,11 @@ function populateExpenseLogFilter(){
 // "Personal — statement only" expenses: money that left a tracked account (so it stays in the
 // Statement tab) but is not a Greyroom business expense (so it's left out of every P&L total,
 // report, statistic and export expense table).
-function isStatementOnly(e){ return !!(e && e.statementOnly); }
+// Investment = bought now for future use. Like a personal expense it is not a Greyroom expense:
+// it is left out of every P&L total, report and statistic, and only debits the account
+// it was paid from in the Statement tab.
+function isInvestment(e){ return !!e && normalizeExpenseCategory(e.category, e.item) === 'Investment'; }
+function isStatementOnly(e){ return !!(e && (e.statementOnly || isInvestment(e))); }
 function bizExpenses(){ return expenses.filter(e => !isStatementOnly(e)); }
 
 function computeMonthlyRequisition(){
@@ -3811,14 +3891,32 @@ function renderExpenseLog(){
     const personal = isStatementOnly(e);
     return `<tr${personal ? ' style="opacity:.6;" title="Personal — shows in the account statement only, not counted as a Greyroom expense"' : ''}>
       <td>${e.date ? fmtDate(e.date) : '—'}</td>
-      <td>${escapeHtml(e.item || e.category || '')}${personal ? ' <span style="font-size:10.5px;padding:1px 6px;border:1px solid var(--brass);border-radius:8px;color:var(--brass-bright);white-space:nowrap;">Personal · statement only</span>' : ''}</td>
-      <td>${escapeHtml(e.category || '')}</td>
+      <td>${escapeHtml(e.item || e.category || '')}${personal ? ` <span style="font-size:10.5px;padding:1px 6px;border:1px solid var(--brass);border-radius:8px;color:var(--brass-bright);white-space:nowrap;">${isInvestment(e) ? 'Investment' : 'Personal'} · statement only</span>` : ''}</td>
+      <td>${isViewer ? escapeHtml(e.category || '') : `<select class="cat-inline" style="margin:0;padding:4px 6px;font-size:12px;min-width:120px;" onchange="setExpenseCategory('${e.id}', this.value)">${(EXPENSE_CATEGORIES.includes(e.category) ? EXPENSE_CATEGORIES : [e.category, ...EXPENSE_CATEGORIES]).map(c => `<option${c === e.category ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select>`}</td>
       <td>${fmtBdtEquivalent(e.amount, e.currency)}</td>
       <td>${escapeHtml(e.property || 'Unspecified')}</td>
       <td>${e.gateway ? escapeHtml(e.gateway) : '<span style="color:#7a756a;">—</span>'}</td>
       <td style="white-space:nowrap;">${actions}</td>
     </tr>`;
   }).join('');
+}
+
+async function setExpenseCategory(id, category){
+  if(isViewer){ showToast('View-only access'); return; }
+  const entry = expenses.find(e => e.id === id);
+  if(!entry || entry.category === category) return;
+  const old = entry.category;
+  entry.category = category;
+  entry.editedBy = session.name;
+  entry.editedAt = new Date().toISOString();
+  await saveExpenses();
+  renderExpenseLog();
+  renderRequisitionList();
+  renderFinancialReports();
+  if(typeof renderWeeklyReport === 'function') renderWeeklyReport();
+  if(typeof renderStatistics === 'function') renderStatistics();
+  logActivity(`changed the category of "${entry.item || 'an expense'}" (${entry.property || 'Unspecified'}) from ${old || '—'} to ${category}`);
+  showToast(`Category set to ${category}`);
 }
 
 // ---------------- Edit an existing expense ----------------
@@ -3930,7 +4028,7 @@ function computeStatsOverview(monthKey){
 
 // ---------------- Weekly report ----------------
 // Weeks follow the month: 1-7, 8-14, 15-21, 22-28, and 29 to the month's last day.
-// Sales = confirmed bookings by check-in date. Expense = business expenses (no statement-only,
+// Sales = confirmed bookings by check-in date. Expense = business expenses (no statement-only;
 // no Investment) by their date, or, with no date, the day they were logged kept inside their month.
 const WR_FIRST = '2026-09-01';
 const WR_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -3961,11 +4059,7 @@ function wrProp(row, name){
   const k = String(name || '').trim() || 'Unspecified';
   return row.props[k] || (row.props[k] = { property: k, bookings: 0, sales: 0, expense: 0 });
 }
-function wrCategory(c){
-  const k = String(c || '').trim();
-  if(!k) return 'Other';
-  return k.toLowerCase() === 'utility' ? 'Utilities' : k;
-}
+function wrCategory(c, item){ return normalizeExpenseCategory(c, item); }
 let wrView = 'summary';
 function setReportView(v){ wrView = v; renderWeeklyReport(); }
 
@@ -3979,7 +4073,7 @@ function computeWeeklyReport(){
     const y = w.getFullYear(), mo = w.getMonth(), day = w.getDate();
     const endDay = day === 29 ? wrLastDay(y, mo) : day + 6;
     const row = { key: wrIso(w), end: wrIso(new Date(y, mo, endDay)), label: `${day}–${endDay} ${WR_MONTHS[mo].slice(0,3)} ${y}`, month: `${WR_MONTHS[mo]} ${y}`,
-                  days: endDay - day + 1, bookings: 0, sales: 0, expense: 0, props: {}, cats: {} };
+                  days: endDay - day + 1, bookings: 0, sales: 0, expense: 0, props: {}, cats: {}, items: [] };
     weeks.push(row); byKey[row.key] = row;
     w = new Date(y, mo, endDay + 1);
   }
@@ -3995,13 +4089,13 @@ function computeWeeklyReport(){
     const pr = wrProp(row, c.property); pr.sales += amt; pr.bookings += 1;
   });
   bizExpenses().forEach(e => {
-    if(String(e.category || '').toLowerCase() === 'investment') return;
     const d = wrExpenseDate(e); if(!d) return;
     const row = byKey[wrIso(wrWeekStart(d))]; if(!row) return;
     const amt = toBdtNumber(e.amount, e.currency);
     row.expense += amt;
+    row.items.push(e);
     wrProp(row, e.property).expense += amt;
-    const cat = wrCategory(e.category);
+    const cat = wrCategory(e.category, e.item);
     row.cats[cat] = (row.cats[cat] || 0) + amt;
   });
   weeks.forEach(r => { r.sales = Math.round(r.sales); r.expense = Math.round(r.expense); r.net = r.sales - r.expense; });
@@ -4098,16 +4192,7 @@ function renderWeeklyReportDetail(cur, fmt, num){
     : '<tr><td colspan="5" style="color:#7a756a;">No bookings or expenses this week.</td></tr>';
   document.getElementById('wrPropFoot').innerHTML = `<tr><td>Total</td><td>${cur.bookings}</td><td>${num(cur.sales)}</td><td>${num(cur.expense)}</td><td>${num(cur.net)}</td></tr>`;
 
-  const cats = Object.entries(cur.cats).map(([category, amount]) => ({ category, amount: Math.round(amount) }))
-    .filter(c => c.amount !== 0).sort((a, b) => b.amount - a.amount);
-  const maxCat = Math.max(1, ...cats.map(c => c.amount));
-  document.getElementById('wrCatList').innerHTML = cats.length ? cats.map(c => `
-    <div class="wr-catrow">
-      <b>${escapeHtml(c.category)}</b>
-      <div class="bar-track"><div class="bar-fill-expense" style="width:${(c.amount / maxCat * 100).toFixed(1)}%;"></div></div>
-      <div class="amt">${fmt(c.amount)}<small>${cur.expense ? (c.amount / cur.expense * 100).toFixed(1) : '0.0'}%</small></div>
-    </div>`).join('') + `<div class="wr-cattotal"><span>Total expense</span><span>${fmt(cur.expense)}</span></div>`
-    : '<div class="empty">No expenses logged this week.</div>';
+  document.getElementById('wrCatList').innerHTML = categoryBreakdownTableHtml(cur.items);
 }
 
 function renderStatistics(){
@@ -4515,7 +4600,7 @@ function computeStatement(account, period){
     const qty = e.qty > 1 ? ` × ${e.qty}` : '';
     txns.push({
       month: e.month, mi: monthIdx(e.month), date: e.date || '', kind: 'debit',
-      particulars: `${isStatementOnly(e) ? 'Personal' : 'Expense'} — ${e.item || e.category || 'Expense'}${qty}${e.category && e.item && e.item !== e.category ? ' (' + e.category + ')' : ''}`, via: e.gateway,
+      particulars: `${isInvestment(e) ? 'Investment' : (isStatementOnly(e) ? 'Personal' : 'Expense')} — ${e.item || e.category || 'Expense'}${qty}${e.category && e.item && e.item !== e.category ? ' (' + e.category + ')' : ''}`, via: e.gateway,
       property: e.property || '', debit: amt, credit: 0
     });
   });
@@ -4709,6 +4794,15 @@ function renderFinancialReports(){
   renderGatewayReport();
   renderPropertyReport();
   renderExpenseBreakdown();
+  renderCategoryPL();
+}
+function renderCategoryPL(){
+  const el = document.getElementById('catPlTable'); if(!el) return;
+  const m = document.getElementById('catPlMonth'); if(m) m.textContent = currentMonth || '';
+  const inv = expenses.filter(e => e.month === currentMonth && isInvestment(e) && !e.statementOnly)
+    .reduce((a, e) => a + toBdtNumber(e.amount, e.currency), 0);
+  el.innerHTML = categoryBreakdownTableHtml(bizExpenses().filter(e => e.month === currentMonth)) +
+    (inv ? `<div style="font-size:12.5px;color:#9a958a;margin-top:10px;">Investment this month: <b style="color:var(--brass-bright);">BDT ${Math.round(inv).toLocaleString('en-IN')}</b> — not counted as expense; deducted only in the Statement of the account it was paid from.</div>` : '');
 }
 function renderExpenseBreakdown(){
   const body = document.getElementById('expenseBreakdownBody');
@@ -4815,6 +4909,8 @@ function exportExcelReport(){
     // --- Financials ---
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(computeGatewayTotals().map(g => ({ Gateway: g.gateway, 'Total BDT': Math.round(g.total) }))), 'Gateway Totals');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(computePropertySummary().map(p => ({ Property: p.property, 'Sales (BDT)': Math.round(p.sales), 'Expense (BDT)': Math.round(p.expense), 'Revenue (BDT)': Math.round(p.revenue) }))), 'Property Summary');
+    { const t = categoryBreakdownRows(computeCategoryBreakdown(bizExpenses().filter(e => e.month === currentMonth)));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([t.headers, ...t.rows, t.total]), 'Category P&L'); }
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(computeExpenseBreakdown().map(r => ({ Property: r.property, Item: r.item, Category: r.category, 'Amount (BDT)': Math.round(r.total) }))), 'Expense Breakdown');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expenseRowsForExport()), 'Expenses');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(computeHandoverSummary().map(h => ({ Property: h.property, 'Total Handover (BDT)': Math.round(h.total) }))), 'Handover (not sales)');
@@ -4926,6 +5022,7 @@ function buildReportSections(){
     gatewayTable: tableHtml(['Gateway','Total Received (BDT)'], gw.map(g => [g.gateway, 'BDT ' + Math.round(g.total).toLocaleString('en-IN')])),
     handoverTable: tableHtml(['Property','Total Handover (BDT)'], handoverSummary.map(h => [h.property, 'BDT ' + Math.round(h.total).toLocaleString('en-IN')])),
     propertyTable: tableHtml(['Property','Sales (BDT)','Expense (BDT)','Revenue (BDT)'], props.map(p => [p.property, Math.round(p.sales).toLocaleString('en-IN'), Math.round(p.expense).toLocaleString('en-IN'), Math.round(p.revenue).toLocaleString('en-IN')])),
+    categoryPlTable: (() => { const t = categoryBreakdownRows(computeCategoryBreakdown(bizExpenses().filter(e => e.month === currentMonth))); return tableHtml(t.headers, [...t.rows, t.total]); })(),
     breakdownTable: tableHtml(['Property','Item','Category','Amount (BDT)'], breakdown.map(r => [r.property, r.item, r.category, Math.round(r.total).toLocaleString('en-IN')])),
     expenseTable: tableHtml(['Date','Property','Item','Category','Amount','BDT Equivalent','Paid From','Added By'], bizExpenses().filter(e => e.month === currentMonth).map(e => [e.date ? fmtDate(e.date) : '', e.property||'', e.item||'', e.category||'', fmtReceived(e.amount,e.currency), fmtBdtEquivalent(e.amount,e.currency), e.gateway||'', e.addedBy||''])),
 
@@ -4984,6 +5081,7 @@ function exportWordReport(){
       <h2>Received by Gateway</h2>${s.gatewayTable}
       <h2>Cash Handover (not sales)</h2>${s.handoverTable}
       <h2>Property-wise Sales, Expense &amp; Revenue</h2>${s.propertyTable}
+      <h2>Category-wise Expense Breakdown (P&amp;L)</h2>${s.categoryPlTable}
       <h2>Property-wise Expense Breakdown</h2>${s.breakdownTable}
       <h2>Expense Log</h2>${s.expenseTable}
       <h1>Statement</h1>${s.statementHtml}
@@ -5059,6 +5157,9 @@ function exportPdfReport(){
 
     addSection('Property-wise Sales, Expense & Revenue', ['Property','Sales (BDT)','Expense (BDT)','Revenue (BDT)'],
       computePropertySummary().map(p => [p.property, Math.round(p.sales).toLocaleString('en-IN'), Math.round(p.expense).toLocaleString('en-IN'), Math.round(p.revenue).toLocaleString('en-IN')]));
+
+    { const t = categoryBreakdownRows(computeCategoryBreakdown(bizExpenses().filter(e => e.month === currentMonth)));
+      addSection('Category-wise Expense Breakdown (P&L)', t.headers, [...t.rows, t.total]); }
 
     addSection('Property-wise Expense Breakdown', ['Property','Item','Category','Amount (BDT)'],
       computeExpenseBreakdown().map(r => [r.property, r.item, r.category, Math.round(r.total).toLocaleString('en-IN')]));
