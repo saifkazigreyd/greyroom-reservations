@@ -285,6 +285,8 @@
   .mr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
   .mr-actions button{margin:0;}
   .mr-paper{background:#fff;color:#111;border-radius:6px;padding:40px 44px;max-width:1000px;margin:0 auto 32px;font-family:'Outfit','Segoe UI',Arial,sans-serif;box-shadow:0 6px 30px rgba(0,0,0,.35);}
+  .mr-paper .mr-title{text-align:center;font-size:30px;line-height:1.25;margin:6px 0 18px;}
+  .mr-paper .mr-section{font-size:23px;margin-top:34px;border-bottom:2px solid #111;padding-bottom:4px;}
   .mr-paper h1{font-size:26px;font-weight:700;margin:0 0 4px;color:#111;letter-spacing:0;text-transform:none;}
   .mr-paper .mr-meta{font-size:13px;color:#555;margin-bottom:6px;}
   .mr-paper h2{font-size:21px;font-weight:700;margin:30px 0 10px;color:#111;text-transform:none;letter-spacing:0;}
@@ -932,7 +934,7 @@
     <div class="panel" style="margin-bottom:24px;">
       <h2>Greyroom — Monthly Report</h2>
       <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
-        Pick a month, or any from–to dates. The report below fills in by itself: overview, gateways, property-wise cost control, expense by category, top expenses and every booking in the period. Investment and personal (statement-only) expenses are not counted as expense.
+        Pick a month, or any from–to dates. The report below fills in by itself: bookings, expense P&amp;L, Financials, Statistics, Historical Analysis, Balance Calculation and Profit Handover. Investment and personal (statement-only) expenses are not counted as expense.
       </div>
       <div class="mr-controls">
         <div><label>Month</label><select id="mrMonth" onchange="mrPickMonth(this.value)"></select></div>
@@ -946,6 +948,16 @@
         <button class="btn-ghost" onclick="exportMonthlyReportExcel()">Download Excel (.xlsx)</button>
       </div>
       <div id="mrStatus" style="font-size:11.5px;color:#8f897d;margin-top:10px;"></div>
+      <details class="manage-props" id="mrShareBox" style="margin-top:14px;">
+        <summary>Profit handover — who gets what share</summary>
+        <div style="font-size:12px;color:#9a958a;margin:8px 0;">Each person's share of the period's net profit (sales − expense). Saved for everyone; used in every report.</div>
+        <div id="mrShareRows"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;" id="mrShareActions">
+          <button class="btn-ghost" style="margin:0;" onclick="mrAddShare()">+ Add person</button>
+          <button class="btn" style="margin:0;" onclick="mrSaveShares()">Save shares</button>
+          <span id="mrShareStatus" style="font-size:11.5px;color:#8f897d;align-self:center;"></span>
+        </div>
+      </details>
     </div>
     <div id="mrPaper" class="mr-paper"></div>
   </div>
@@ -1611,6 +1623,8 @@ async function pullFromServer(reason, prefetched){
       if(bulkCache) bulkCache['greyroom:months'] = all['greyroom:months'];
       changed = true;
     }
+    const psStr = all['greyroom:profit-shares'] || '';
+    if(psStr && psStr !== JSON.stringify(profitShares)){ try{ profitShares = JSON.parse(psStr); changed = true; }catch(e){} }
     const histStr = all['greyroom:historical-analysis'] || '';
     if(histStr && bulkCache && histStr !== (bulkCache['greyroom:historical-analysis'] || '')){
       try{ historicalAnalysis = JSON.parse(histStr); bulkCache['greyroom:historical-analysis'] = histStr; changed = true; }catch(e){}
@@ -1902,6 +1916,8 @@ async function loadData(){
 
   const handRes = await storageGet('greyroom:handovers');
   handovers = handRes && handRes.value ? JSON.parse(handRes.value) : [];
+
+  try{ const psRes = await storageGet('greyroom:profit-shares'); profitShares = psRes && psRes.value ? JSON.parse(psRes.value) : []; }catch(e){ profitShares = []; }
 
   const histRes = await storageGet('greyroom:historical-analysis');
   historicalAnalysis = histRes && histRes.value ? JSON.parse(histRes.value) : { months: [], sales: {}, expense: {}, revenue: {} };
@@ -4355,61 +4371,147 @@ function computeMonthlyReport(from, to){
   };
 }
 
-// Builds every section as { title, sub?, headers, rows, foot?, narrow?, note? } so the screen,
+// Builds every section as { group?, title?, headers, rows, foot?, narrow?, note? } so the screen,
 // Word and Excel versions all come from the same numbers.
+let profitShares = [];   // [{name, pct}]
+function mrMonthsInRange(from, to){
+  const a = from.getFullYear() * 12 + from.getMonth(), b = to.getFullYear() * 12 + to.getMonth();
+  return [a, b];
+}
+function mrBalanceRows(from, to){
+  const [a, b] = mrMonthsInRange(from, to);
+  return Object.keys(STATEMENT_ACCOUNTS).map(acc => {
+    const st = computeStatement(acc, 'all');
+    const before = st.rows.filter(t => t.mi < a), inside = st.rows.filter(t => t.mi >= a && t.mi <= b);
+    const opening = st.opening + before.reduce((x, t) => x + t.credit - t.debit, 0);
+    const credit = inside.reduce((x, t) => x + t.credit, 0), debit = inside.reduce((x, t) => x + t.debit, 0);
+    const label = acc === 'Tanim bhaiya' ? 'Tanim Sir (Payoneer + Brac Bank + Cash + Bkash Merchant)' : acc;
+    return { account: label, opening, credit, debit, closing: opening + credit - debit };
+  });
+}
+function mrHistorical(to){
+  const h = computeHistoricalSeries();
+  const toOrd = to.getFullYear() * 12 + to.getMonth();
+  const idx = h.months.map((m, i) => ({ m, i, o: monthOrdinal(m) })).filter(x => x.o <= toOrd || x.o >= 100000)
+    .sort((x, y) => x.o - y.o).filter((x, k, arr) => arr.findIndex(z => z.o === x.o) === k);
+  const groups = {};
+  Object.entries(h.series).forEach(([p, v]) => {
+    const g = mrGroup(p);
+    const t = groups[g] || (groups[g] = { sales: [], expense: [], revenue: [] });
+    idx.forEach((x, k) => { ['sales','expense','revenue'].forEach(f => { t[f][k] = (t[f][k] || 0) + (v[f][x.i] || 0); }); });
+  });
+  const props = Object.keys(groups).filter(g => ['sales','expense','revenue'].some(f => groups[g][f].some(v => v)))
+    .sort((x, y) => mrOrder(x) - mrOrder(y) || x.localeCompare(y));
+  return { months: idx.map(x => x.m), props, groups };
+}
+
 function buildMonthlyReportSections(r){
   const n = v => Math.round(v).toLocaleString('en-IN');
+  const neg = v => v < 0 ? '(' + n(-v) + ')' : n(v);
   const b = v => 'BDT ' + n(v);
   const pc = (v, d) => v === null || v === undefined ? '—' : v.toFixed(d === undefined ? 2 : d) + '%';
   const sec = [];
-  sec.push({ group: 'Statistics', title: 'Executive Overview', headers: ['Metric', 'Value'], narrow: true, rows: [
-    ['Total Sales', b(r.tot.sales)],
-    ['Total Expenses', `${b(r.tot.expense)}${r.tot.ratio !== null ? ' (' + r.tot.ratio.toFixed(1) + '% of sales)' : ''}`],
-    ['Net Profit', `${b(r.tot.revenue)}${r.tot.margin !== null ? ' (' + r.tot.margin.toFixed(1) + '% margin)' : ''}`],
-    ['Bookings', String(r.tot.bookings)],
-    ['Cash Handover (not sales)', b(r.handover)],
-    ['Investment (statement only, not expense)', b(r.investTotal)]
-  ]});
-  sec.push({ title: 'Top 5 Expense Items', headers: ['#', 'Item', 'Category', 'Property', 'Amount (BDT)'], num: [4],
-    rows: r.topItems.map((t, i) => [String(i + 1), t.item, t.category, t.property, b(t.total)]) });
-  sec.push({ title: 'Revenue Ranking', headers: ['#', 'Property', 'Sales', 'Revenue', 'Margin'], num: [2, 3, 4],
-    rows: r.rows.slice().sort((a, c) => a.rank - c.rank).map(x => [String(x.rank), x.property, b(x.sales), b(x.revenue), pc(x.margin, 1)]) });
 
+  // Bookings first
+  const usedGw = r.gateways.filter(g => g.total).map(g => g.gateway);
+  const gwOf = c => FIXED_GATEWAYS.includes(c.gateway) ? c.gateway : 'Not set';
+  sec.push({ title: '', headers: ['S/L', 'Guest', 'Property', 'Platform', 'Amount Received', 'Equivalent', ...usedGw], num: [5].concat(usedGw.map((_, i) => 6 + i)),
+    rows: r.bookings.map((c, i) => {
+      const eq = toBdtNumber(c.amount, c.currency);
+      return [String(i + 1), c.guest || '—', mrGroup(c.property), c.platform || '—',
+        c.currency === 'USD' ? fmtReceived(c.amount, c.currency) : '', n(eq), ...usedGw.map(g => gwOf(c) === g ? n(eq) : '')];
+    }),
+    foot: ['', 'Total', '', '', '', n(r.tot.sales), ...usedGw.map(g => n(r.gateways.find(x => x.gateway === g).total))],
+    note: `${r.tot.bookings} booking(s). USD converted at ${USD_TO_BDT} BDT per USD.` });
+
+  // Category P&L
+  const catOrder = EXPENSE_CATEGORIES.filter(c => c !== 'Investment');
+  const catTotal = catOrder.reduce((s, c) => s + (r.cats[c] || 0), 0);
+  const pr = r.rows.filter(x => x.expense);
+  sec.push({ group: 'Category-wise Expense Breakdown (P&L)',
+    headers: ['Category', ...pr.map(x => x.code || x.property), 'Total', '% of total'], num: pr.map((_, i) => i + 1).concat([pr.length + 1, pr.length + 2]),
+    rows: catOrder.map(c => [c, ...pr.map(x => ((r.cells[c] || {})[x.property]) ? n(r.cells[c][x.property]) : '–'), r.cats[c] ? n(r.cats[c]) : '–', catTotal ? ((r.cats[c] || 0) / catTotal * 100).toFixed(2) + '%' : '0.00%']),
+    foot: ['TOTAL EXPENSE', ...pr.map(x => n(x.expense)), n(catTotal), catTotal ? '100.00%' : '0.00%'], pl: true,
+    note: (pr.some(x => x.code) ? 'Codes: ' + pr.filter(x => x.code).map(x => `${x.code} = ${x.property}`).join(' · ') + '. ' : '') +
+      (r.investTotal ? `Investment ${b(r.investTotal)} is not counted as expense (statement only).` : '') });
+
+  // Financials
   const gwTotal = r.gateways.reduce((s, g) => s + g.total, 0);
   sec.push({ group: 'Financials', title: 'Received by Gateway & Collection Mix', headers: ['Gateway', '% of Collections', 'Total (BDT)'], narrow: true, num: [1, 2],
     rows: r.gateways.map(g => [g.gateway, gwTotal ? (g.total / gwTotal * 100).toFixed(1) + '%' : '0.0%', b(g.total)]),
     foot: ['Total', gwTotal ? '100.0%' : '0.0%', b(gwTotal)] });
   sec.push({ title: 'Property-wise Sales, Expense, Revenue & Cost Control',
     headers: ['Property', 'Code', 'Bookings', 'Sales (BDT)', 'Expense (BDT)', 'Revenue (BDT)', 'Expense ratio', 'Profit margin', 'Vs target', 'Rank'], num: [2, 3, 4, 5, 6, 7, 9],
-    rows: r.rows.map(x => [x.property, x.code, String(x.bookings), n(x.sales), n(x.expense), n(x.revenue), pc(x.ratio), pc(x.margin), x.ratio === null ? '—' : (x.ok ? 'Within target' : 'Not in target'), String(x.rank)]),
-    foot: ['Total / Overall', '', String(r.tot.bookings), n(r.tot.sales), n(r.tot.expense), n(r.tot.revenue), pc(r.tot.ratio), pc(r.tot.margin), r.tot.ratio === null ? '—' : (r.tot.ok ? 'Within target' : 'Not in target'), ''],
+    rows: r.rows.map(x => [x.property, x.code, String(x.bookings), n(x.sales), n(x.expense), neg(x.revenue), pc(x.ratio), pc(x.margin), x.ratio === null ? '—' : (x.ok ? 'Within target' : 'Not in target'), String(x.rank)]),
+    foot: ['Total / Overall', '', String(r.tot.bookings), n(r.tot.sales), n(r.tot.expense), neg(r.tot.revenue), pc(r.tot.ratio), pc(r.tot.margin), r.tot.ratio === null ? '—' : (r.tot.ok ? 'Within target' : 'Not in target'), ''],
     note: `Target: expense at or below ${r.target}% of sales. Rank is by revenue.` });
-
-  const catOrder = EXPENSE_CATEGORIES.filter(c => c !== 'Investment');
-  const catTotal = catOrder.reduce((s, c) => s + (r.cats[c] || 0), 0);
-  sec.push({ group: 'Expenses', title: 'Category-wise Expense Summary', headers: ['Expense Category', 'Total Expense (BDT)'], narrow: true, num: [1],
-    rows: catOrder.map(c => [c, r.cats[c] ? n(r.cats[c]) : '–']), foot: ['Total Expense', n(catTotal)] });
-  const pr = r.rows.filter(x => x.expense);
-  sec.push({ title: 'Category-wise Expense Breakdown (P&L)',
-    headers: ['Category', ...pr.map(x => x.code || x.property), 'Total', '% of total'], num: pr.map((_, i) => i + 1).concat([pr.length + 1, pr.length + 2]),
-    rows: catOrder.map(c => [c, ...pr.map(x => ((r.cells[c] || {})[x.property]) ? n(r.cells[c][x.property]) : '–'), r.cats[c] ? n(r.cats[c]) : '–', catTotal ? ((r.cats[c] || 0) / catTotal * 100).toFixed(2) + '%' : '0.00%']),
-    foot: ['TOTAL EXPENSE', ...pr.map(x => n(x.expense)), n(catTotal), catTotal ? '100.00%' : '0.00%'],
-    note: pr.some(x => x.code) ? 'Codes: ' + pr.filter(x => x.code).map(x => `${x.code} = ${x.property}`).join(' · ') : '' });
   sec.push({ title: 'Property-wise Expense Breakdown', headers: ['Property', 'Total Expense (BDT)'], narrow: true, num: [1],
     rows: pr.slice().sort((a, c) => a.property.localeCompare(c.property)).map(x => [x.property, n(x.expense)]), foot: ['Total Expense', n(r.tot.expense)] });
 
-  const usedGw = r.gateways.filter(g => g.total).map(g => g.gateway);
-  const gwOf = c => FIXED_GATEWAYS.includes(c.gateway) ? c.gateway : 'Not set';
-  const bkRows = r.bookings.map((c, i) => {
-    const eq = toBdtNumber(c.amount, c.currency);
-    return [String(i + 1), fmtDate(c.checkin), c.guest || '—', c.property || '—', c.platform || '—',
-      c.currency === 'USD' ? fmtReceived(c.amount, c.currency) : '', n(eq), ...usedGw.map(g => gwOf(c) === g ? n(eq) : '')];
+  // Statistics
+  sec.push({ group: 'Statistics', title: 'Executive Overview', headers: ['Metric', 'Value'], narrow: true, rows: [
+    ['Total Sales', b(r.tot.sales)],
+    ['Total Expenses', `${b(r.tot.expense)}${r.tot.ratio !== null ? ' (' + r.tot.ratio.toFixed(1) + '% of sales)' : ''}`],
+    ['Net Profit', `${b(r.tot.revenue)}${r.tot.margin !== null ? ' (' + r.tot.margin.toFixed(1) + '% margin)' : ''}`],
+    ['Bookings', String(r.tot.bookings)],
+    ['Cash Handover (not sales)', b(r.handover)]
+  ]});
+  sec.push({ title: 'Top 5 Expense Items', headers: ['#', 'Item', 'Category', 'Property', 'Amount (BDT)'], num: [4],
+    rows: r.topItems.map((t, i) => [String(i + 1), t.item, t.category, t.property, b(t.total)]) });
+  sec.push({ title: 'Revenue Ranking', headers: ['#', 'Property', 'Sales', 'Revenue', 'Margin'], num: [2, 3, 4],
+    rows: r.rows.slice().sort((a, c) => a.rank - c.rank).map(x => [String(x.rank), x.property, b(x.sales), b(x.revenue), pc(x.margin, 1)]) });
+
+  // Historical analysis
+  const hist = mrHistorical(r.to);
+  [['Sales by Property', 'sales'], ['Expense by Property', 'expense'], ['Revenue by Property', 'revenue']].forEach(([t, f], k) => {
+    const tot = hist.months.map((_, i) => hist.props.reduce((s, p) => s + (hist.groups[p][f][i] || 0), 0));
+    sec.push({ group: k === 0 ? 'Historical Analysis' : undefined, title: t, headers: ['Property Name', ...hist.months], num: hist.months.map((_, i) => i + 1),
+      rows: hist.props.map(p => [p, ...hist.months.map((_, i) => { const v = hist.groups[p][f][i] || 0; return v ? neg(v) : '–'; })]),
+      foot: ['Total', ...tot.map(v => neg(v))] });
   });
-  sec.push({ group: 'Sales', title: 'Booking-wise Collection',
-    headers: ['S/L', 'Check-in', 'Guest', 'Property', 'Platform', 'Amount Received', 'Equivalent (BDT)', ...usedGw], num: [5, 6].concat(usedGw.map((_, i) => 7 + i)),
-    rows: bkRows, foot: ['', '', 'Total', '', '', '', n(r.tot.sales), ...usedGw.map(g => n(r.gateways.find(x => x.gateway === g).total))],
-    note: `USD converted at ${USD_TO_BDT} BDT per USD.` });
+
+  // Balance calculation
+  const bal = mrBalanceRows(r.from, r.to);
+  sec.push({ group: 'Balance Calculation', headers: ['Account', 'Opening (BDT)', 'Total Credit (BDT)', 'Total Debit (BDT)', 'Closing (BDT)'], num: [1, 2, 3, 4],
+    rows: bal.map(x => [x.account, neg(x.opening), n(x.credit), n(x.debit), neg(x.closing)]),
+    note: `Same as the Statement tab: credit = bookings received, debit = expenses (incl. investment and personal) paid from the account, by the month they are filed under. Statements start ${STATEMENT_START_MONTH}.` });
+
+  // Profit handover
+  const shares = (profitShares || []).filter(x => x && x.name);
+  const pctSum = shares.reduce((s, x) => s + (Number(x.pct) || 0), 0);
+  const shRows = shares.map(x => [x.name, (Number(x.pct) || 0) + '%', neg(r.tot.revenue * (Number(x.pct) || 0) / 100)]);
+  if(shares.length && Math.abs(pctSum - 100) > 0.001) shRows.push([pctSum < 100 ? 'Not allocated' : 'Over-allocated', (100 - pctSum).toFixed(2).replace(/\.00$/, '') + '%', neg(r.tot.revenue * (100 - pctSum) / 100)]);
+  sec.push({ group: 'Profit Handover', headers: ['Name', 'Share', 'Amount (BDT)'], narrow: true, num: [1, 2],
+    rows: shRows, foot: shares.length ? ['Net profit', '100%', neg(r.tot.revenue)] : null,
+    empty: 'No shares set yet — open "Profit handover — who gets what share" above the report and add each person\'s %.',
+    note: `Net profit for the period = sales ${b(r.tot.sales)} − expense ${b(r.tot.expense)} = ${b(r.tot.revenue)}.` });
   return sec;
+}
+
+function renderShareEditor(){
+  const box = document.getElementById('mrShareRows'); if(!box) return;
+  const ro = isViewer;
+  document.getElementById('mrShareActions').style.display = ro ? 'none' : 'flex';
+  if(!window._mrShareDraft) window._mrShareDraft = (profitShares || []).map(x => ({ ...x }));
+  const d = window._mrShareDraft;
+  box.innerHTML = d.length ? d.map((x, i) => `<div style="display:flex;gap:8px;margin-bottom:6px;align-items:center;">
+      <input ${ro ? 'disabled' : ''} style="margin:0;flex:2;" placeholder="Name" value="${escapeHtml(x.name || '')}" oninput="_mrShareDraft[${i}].name=this.value">
+      <input ${ro ? 'disabled' : ''} style="margin:0;flex:1;max-width:110px;" type="number" step="0.01" placeholder="%" value="${x.pct ?? ''}" oninput="_mrShareDraft[${i}].pct=parseFloat(this.value)||0">
+      <span style="color:#8f897d;">%</span>
+      ${ro ? '' : `<button class="btn-ghost" style="margin:0;padding:5px 10px;" onclick="_mrShareDraft.splice(${i},1);renderShareEditor()">Remove</button>`}
+    </div>`).join('') : '<div style="font-size:12px;color:#8f897d;">No one added yet.</div>';
+}
+function mrAddShare(){ if(!window._mrShareDraft) window._mrShareDraft = []; _mrShareDraft.push({ name: '', pct: 0 }); renderShareEditor(); }
+async function mrSaveShares(){
+  if(isViewer){ showToast('View-only access'); return; }
+  const clean = (window._mrShareDraft || []).map(x => ({ name: String(x.name || '').trim(), pct: Number(x.pct) || 0 })).filter(x => x.name);
+  const sum = clean.reduce((s, x) => s + x.pct, 0);
+  profitShares = clean;
+  window._mrShareDraft = clean.map(x => ({ ...x }));
+  await storageSet('greyroom:profit-shares', JSON.stringify(clean));
+  document.getElementById('mrShareStatus').textContent = `Saved. Total ${sum}%` + (Math.abs(sum - 100) > 0.001 ? ' — not 100%.' : '.');
+  logActivity(`updated profit handover shares: ${clean.map(x => x.name + ' ' + x.pct + '%').join(', ')}`);
+  renderMonthlyReport();
 }
 
 let _mrLast = null;
@@ -4426,24 +4528,25 @@ function renderMonthlyReport(){
   st.textContent = '';
   const r = computeMonthlyReport(from, to);
   const sections = buildMonthlyReportSections(r);
-  const title = sel.value !== '__custom__' ? `Greyroom — Monthly Report: ${sel.value}` : 'Greyroom — Report';
-  _mrLast = { r, sections, title, period: `${mrFmtDay(from)} – ${mrFmtDay(to)}` };
+  const period = `${mrFmtDay(from)} – ${mrFmtDay(to)}`;
+  const titleSub = sel.value !== '__custom__' ? sel.value : period;
+  _mrLast = { r, sections, title: 'Greyroom Sales Report ' + titleSub, titleSub, period };
+  renderShareEditor();
   paper.innerHTML = monthlyReportHtml(_mrLast);
 }
 function monthlyReportHtml(m){
   const esc = escapeHtml;
-  let h = `<h1>${esc(m.title)}</h1><div class="mr-meta">Period: <b>${esc(m.period)}</b> · All properties · Amounts in BDT · Generated ${esc(new Date().toLocaleString('en-GB'))}</div>`;
+  let h = `<h1 class="mr-title">Greyroom Sales Report<br>${esc(m.titleSub)}</h1><div class="mr-meta" style="text-align:center;">Period: <b>${esc(m.period)}</b> · Amounts in BDT · Generated ${esc(new Date().toLocaleString('en-GB'))}</div>`;
   m.sections.forEach(s => {
-    if(s.group) h += `<h2>${esc(s.group)}</h2>`;
-    h += `<h3>${esc(s.title)}</h3>`;
-    if(!s.rows.length){ h += '<div class="mr-empty">Nothing in this period.</div>'; return; }
+    if(s.group) h += `<h2 class="mr-section">${esc(s.group)}</h2>`;
+    if(s.title) h += `<h3>${esc(s.title)}</h3>`;
+    if(!s.rows.length){ h += `<div class="mr-empty">${esc(s.empty || 'Nothing in this period.')}</div>`; if(s.note) h += `<p class="mr-note">${esc(s.note)}</p>`; return; }
     const num = new Set(s.num || []);
-    const cell = (v, i, tag) => `<${tag}${num.has(i) ? ' class="n"' : ''}>${esc(v)}</${tag}>`;
     const cls = v => v === 'Within target' ? 'ok' : (v === 'Not in target' ? 'bad' : '');
+    const cell = (v, i, tag) => { const c = tag === 'td' ? cls(v) : ''; return `<${tag} class="${[num.has(i) ? 'n' : '', c].join(' ').trim()}">${esc(v)}</${tag}>`; };
     h += `<table${s.narrow ? ' class="mr-narrow"' : ''}><thead><tr>${s.headers.map((x, i) => cell(x, i, 'th')).join('')}</tr></thead><tbody>` +
-      s.rows.map(row => `<tr${row.length > 2 && row[row.length - 2] === '–' && s.title.includes('(P&L)') ? ' class="zero"' : ''}>${row.map((v, i) => { const c = cls(v); return c ? `<td class="${c}">${esc(v)}</td>` : cell(v, i, 'td'); }).join('')}</tr>`).join('') +
-      (s.foot ? `<tr class="tot">${s.foot.map((v, i) => { const c = cls(v); return c ? `<td class="${c}">${esc(v)}</td>` : cell(v, i, 'td'); }).join('')}</tr>` : '') +
-      `</tbody></table>`;
+      s.rows.map(row => `<tr${s.pl && row[row.length - 2] === '–' ? ' class="zero"' : ''}>${row.map((v, i) => cell(v, i, 'td')).join('')}</tr>`).join('') +
+      (s.foot ? `<tr class="tot">${s.foot.map((v, i) => cell(v, i, 'td')).join('')}</tr>` : '') + `</tbody></table>`;
     if(s.note) h += `<p class="mr-note">${esc(s.note)}</p>`;
   });
   return h;
@@ -4459,7 +4562,7 @@ function exportMonthlyReportWord(){
   renderMonthlyReport(); if(!_mrLast) return;
   const css = `body{font-family:Calibri,Arial,sans-serif;color:#111;} h1{font-size:20pt;margin:0;} h2{font-size:16pt;margin:18pt 0 6pt;} h3{font-size:12.5pt;color:#1f2a44;margin:12pt 0 4pt;}
     table{border-collapse:collapse;width:100%;font-size:10pt;margin-bottom:4pt;} th,td{border:1px solid #333;padding:3pt 6pt;text-align:left;} th{background:#f2f2f2;}
-    td.n,th.n{text-align:right;} tr.tot td{font-weight:bold;background:#f2f2f2;} .ok{color:#1d7a3a;font-weight:bold;} .bad{color:#b3261e;font-weight:bold;} .mr-note,.mr-meta{font-size:9pt;color:#555;} .mr-narrow{width:60%;}`;
+    td.n,th.n{text-align:right;} tr.tot td{font-weight:bold;background:#f2f2f2;} .ok{color:#1d7a3a;font-weight:bold;} .bad{color:#b3261e;font-weight:bold;} .mr-note,.mr-meta{font-size:9pt;color:#555;} .mr-title{text-align:center;font-size:24pt;} .mr-section{font-size:17pt;border-bottom:2px solid #111;} .mr-meta{text-align:center;} .mr-narrow{width:60%;}`;
   const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>${escapeHtml(_mrLast.title)}</title><style>${css}</style></head><body>${monthlyReportHtml(_mrLast)}</body></html>`;
   const blob = new Blob(['﻿', html], { type: 'application/msword' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = mrFileBase() + '.doc'; a.click();
@@ -4473,15 +4576,16 @@ function exportMonthlyReportExcel(){
   const aoa = [[_mrLast.title], ['Period: ' + _mrLast.period], []];
   _mrLast.sections.forEach(s => {
     if(s.group) aoa.push([s.group.toUpperCase()]);
-    aoa.push([s.title], s.headers, ...s.rows);
+    if(s.title) aoa.push([s.title]);
+    aoa.push(s.headers, ...s.rows);
     if(s.foot) aoa.push(s.foot);
     if(s.note) aoa.push([s.note]);
     aoa.push([]);
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Report');
   _mrLast.sections.forEach(s => {
-    const name = s.title.replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/&/g, 'and').slice(0, 31);
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([s.headers, ...s.rows, ...(s.foot ? [s.foot] : [])]), name);
+    const name = (s.title || s.group || 'Bookings').replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/&/g, 'and').slice(0, 31);
+    if(!wb.SheetNames.includes(name)) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([s.headers, ...s.rows, ...(s.foot ? [s.foot] : [])]), name);
   });
   XLSX.writeFile(wb, mrFileBase() + '.xlsx');
   document.getElementById('mrStatus').textContent = 'Excel file downloaded.';
