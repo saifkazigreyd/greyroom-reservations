@@ -276,6 +276,37 @@
   .wr-cattotal{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:var(--parchment);padding-top:10px;}
   #wrPropTable tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid #6b665c;}
   .wr-notes ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
+
+  /* ---------- Monthly report ---------- */
+  .mr-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;}
+  .mr-controls > div{min-width:140px;}
+  .mr-controls label{margin:0 0 5px;}
+  .mr-controls input,.mr-controls select{margin:0;}
+  .mr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
+  .mr-actions button{margin:0;}
+  .mr-paper{background:#fff;color:#111;border-radius:6px;padding:40px 44px;max-width:1000px;margin:0 auto 32px;font-family:'Outfit','Segoe UI',Arial,sans-serif;box-shadow:0 6px 30px rgba(0,0,0,.35);}
+  .mr-paper h1{font-size:26px;font-weight:700;margin:0 0 4px;color:#111;letter-spacing:0;text-transform:none;}
+  .mr-paper .mr-meta{font-size:13px;color:#555;margin-bottom:6px;}
+  .mr-paper h2{font-size:21px;font-weight:700;margin:30px 0 10px;color:#111;text-transform:none;letter-spacing:0;}
+  .mr-paper h3{font-size:16px;font-weight:600;margin:20px 0 8px;color:#1f2a44;text-transform:none;letter-spacing:0;}
+  .mr-paper table{border-collapse:collapse;width:100%;font-size:12.5px;margin:0 0 6px;color:#111;}
+  .mr-paper th,.mr-paper td{border:1px solid #333;padding:5px 8px;text-align:left;vertical-align:top;background:transparent;color:#111;text-transform:none;letter-spacing:0;font-size:12.5px;}
+  .mr-paper th{font-weight:700;background:#f2f2f2;}
+  .mr-paper td.n,.mr-paper th.n{text-align:right;white-space:nowrap;}
+  .mr-paper tr.tot td{font-weight:700;background:#f2f2f2;}
+  .mr-paper tr.zero td{color:#888;}
+  .mr-paper .ok{color:#1d7a3a;font-weight:600;} .mr-paper .bad{color:#b3261e;font-weight:600;}
+  .mr-paper .mr-note{font-size:12px;color:#555;margin:6px 0 0;}
+  .mr-paper .mr-narrow{max-width:460px;}
+  .mr-paper .mr-empty{font-size:13px;color:#777;padding:8px 0;}
+  @media print{
+    @page{size:A4;margin:12mm;}
+    body{background:#fff !important;}
+    body *{visibility:hidden !important;}
+    #mrPaper,#mrPaper *{visibility:visible !important;}
+    #mrPaper{position:absolute;left:0;top:0;width:100%;max-width:none;margin:0;padding:0;box-shadow:none;border-radius:0;}
+    #mrPaper h2{break-after:avoid;} #mrPaper table{break-inside:auto;} #mrPaper tr{break-inside:avoid;}
+  }
 </style>
 </head>
 <body>
@@ -336,6 +367,7 @@
     <button class="tab-btn" data-tab="statistics" onclick="switchTab('statistics')">Statistics</button>
     <button class="tab-btn" data-tab="analysis" onclick="switchTab('analysis')">Expense &amp; Revenue Analysis</button>
     <button class="tab-btn" data-tab="report" onclick="switchTab('report')">Weekly Report</button>
+    <button class="tab-btn" data-tab="monthly" onclick="switchTab('monthly')">Monthly Report</button>
     <button class="tab-btn" data-tab="admin" onclick="switchTab('admin')" id="adminTabBtn" style="display:none;">Manage access</button>
   </div>
 
@@ -894,6 +926,28 @@
         <li>Detailed view: property is as recorded on each booking and expense ("Greyroom" covers the four rooms). Expense categories are the P&amp;L categories (Salary, Maintenance, Supplies, Utility, Service charge, Transport, Wash, Lunch, Refund, Commission, Bkash Fee). Change one from the Expense log in Financials and the report updates.</li>
       </ul>
     </details>
+  </div>
+
+  <div id="tab-monthly" style="display:none;">
+    <div class="panel" style="margin-bottom:24px;">
+      <h2>Greyroom — Monthly Report</h2>
+      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+        Pick a month, or any from–to dates. The report below fills in by itself: overview, gateways, property-wise cost control, expense by category, top expenses and every booking in the period. Investment and personal (statement-only) expenses are not counted as expense.
+      </div>
+      <div class="mr-controls">
+        <div><label>Month</label><select id="mrMonth" onchange="mrPickMonth(this.value)"></select></div>
+        <div><label>From</label><input id="mrFrom" type="date" onchange="mrMonthCustom()"></div>
+        <div><label>To</label><input id="mrTo" type="date" onchange="mrMonthCustom()"></div>
+        <div style="min-width:110px;"><label>Expense target (% of sales)</label><input id="mrTarget" type="number" min="1" max="100" value="40" onchange="renderMonthlyReport()"></div>
+      </div>
+      <div class="mr-actions">
+        <button class="btn" onclick="printMonthlyReport()">Print / Save PDF</button>
+        <button class="btn-ghost" onclick="exportMonthlyReportWord()">Download Word (.doc)</button>
+        <button class="btn-ghost" onclick="exportMonthlyReportExcel()">Download Excel (.xlsx)</button>
+      </div>
+      <div id="mrStatus" style="font-size:11.5px;color:#8f897d;margin-top:10px;"></div>
+    </div>
+    <div id="mrPaper" class="mr-paper"></div>
   </div>
 
   <div id="tab-admin" style="display:none;">
@@ -2561,6 +2615,8 @@ function refreshAllTabsForMonth(){
   if(analysisVisible) renderAnalysisTab();
   const reportTab = document.getElementById('tab-report');
   if(reportTab && reportTab.style.display !== 'none') renderWeeklyReport();
+  const mrTab = document.getElementById('tab-monthly');
+  if(mrTab && mrTab.style.display !== 'none') renderMonthlyReport();
 }
 
 function switchMonth(m){
@@ -2594,6 +2650,8 @@ function switchTab(tab){
   document.getElementById('tab-analysis').style.display = tab === 'analysis' ? 'block' : 'none';
   document.getElementById('tab-admin').style.display = tab === 'admin' ? 'block' : 'none';
   document.getElementById('tab-report').style.display = tab === 'report' ? 'block' : 'none';
+  document.getElementById('tab-monthly').style.display = tab === 'monthly' ? 'block' : 'none';
+  if(tab === 'monthly') renderMonthlyReport();
   if(tab === 'statistics') renderStatistics();
   if(tab === 'analysis') renderAnalysisTab();
   if(tab === 'statement') renderStatement();
@@ -4193,6 +4251,240 @@ function renderWeeklyReportDetail(cur, fmt, num){
   document.getElementById('wrPropFoot').innerHTML = `<tr><td>Total</td><td>${cur.bookings}</td><td>${num(cur.sales)}</td><td>${num(cur.expense)}</td><td>${num(cur.net)}</td></tr>`;
 
   document.getElementById('wrCatList').innerHTML = categoryBreakdownTableHtml(cur.items);
+}
+
+// ---------------- Monthly report (any date range) ----------------
+// Bookings count by check-in date (kept inside the month they are filed under, as in the weekly
+// report); expenses and handovers by their date, or the day logged when no date was entered.
+// The four rooms roll up into "Greyroom". Investment / personal expenses are not expense.
+const MR_ROOMS = ['executive lounge','lofted oasis','urban oasis','cozy executive','greyroom','grey room'];
+function mrGroup(name){
+  const n = normalizeForMatch(name);
+  if(!n) return 'Unspecified';
+  if(MR_ROOMS.includes(n)) return 'Greyroom';
+  return canonicalProperty(name);
+}
+function mrCode(group){
+  const n = normalizeForMatch(group);
+  if(n === 'greyroom') return 'GreyRoom';
+  if(/juli/.test(n)) return 'F3';
+  if(/vantage/.test(n)) return 'G7';
+  if(/aurora/.test(n)) return 'H3';
+  if(/neer/.test(n)) return 'F7';
+  return '';
+}
+function mrOrder(group){
+  if(group === 'Greyroom') return -1;
+  const i = properties.findIndex(p => normalizeForMatch(p) === normalizeForMatch(group));
+  return i < 0 ? 999 : i;
+}
+function mrBookingDate(c){
+  let d = wrParse(c.checkin) || wrParse(c.addedAt);
+  if(!d) return null;
+  const b = wrMonthBounds(c.month);
+  if(b){ if(d < b[0]) d = b[0]; if(d > b[1]) d = b[1]; }
+  return d;
+}
+function mrFmtDay(d){ return fmtDate(wrIso(d)); }
+
+function populateMonthlyReportMonths(){
+  const sel = document.getElementById('mrMonth'); if(!sel) return;
+  const keep = sel.value;
+  const list = months.filter(m => wrMonthBounds(m)).slice().reverse();
+  sel.innerHTML = list.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('') + '<option value="__custom__">Custom dates</option>';
+  sel.value = keep && [...sel.options].some(o => o.value === keep) ? keep : (list.includes(currentMonth) ? currentMonth : (list[0] || '__custom__'));
+}
+function mrPickMonth(m){
+  const b = wrMonthBounds(m);
+  if(b){ document.getElementById('mrFrom').value = wrIso(b[0]); document.getElementById('mrTo').value = wrIso(b[1]); }
+  renderMonthlyReport();
+}
+function mrMonthCustom(){
+  const f = document.getElementById('mrFrom').value, t = document.getElementById('mrTo').value;
+  const sel = document.getElementById('mrMonth');
+  const match = [...sel.options].find(o => { const b = wrMonthBounds(o.value); return b && wrIso(b[0]) === f && wrIso(b[1]) === t; });
+  sel.value = match ? match.value : '__custom__';
+  renderMonthlyReport();
+}
+
+function computeMonthlyReport(from, to){
+  const inR = d => !!d && d >= from && d <= to;
+  const bookings = confirmed.filter(c => inR(mrBookingDate(c)))
+    .sort((a, b) => mrBookingDate(a) - mrBookingDate(b) || String(a.guest||'').localeCompare(String(b.guest||'')));
+  const exps = bizExpenses().filter(e => inR(wrExpenseDate(e)));
+  const invest = expenses.filter(e => !e.statementOnly && isInvestment(e) && inR(wrExpenseDate(e)));
+  const hand = handovers.filter(h => inR(wrExpenseDate(h)));
+
+  const props = {};
+  const P = g => props[g] || (props[g] = { property: g, code: mrCode(g), bookings: 0, sales: 0, expense: 0 });
+  const gw = {}; FIXED_GATEWAYS.forEach(g => gw[g] = 0); let gwUnset = 0;
+  bookings.forEach(c => {
+    const amt = toBdtNumber(c.amount, c.currency);
+    const p = P(mrGroup(c.property)); p.bookings++; p.sales += amt;
+    if(FIXED_GATEWAYS.includes(c.gateway)) gw[c.gateway] += amt; else gwUnset += amt;
+  });
+  const cats = {}, cells = {}, items = {};
+  exps.forEach(e => {
+    const amt = toBdtNumber(e.amount, e.currency); if(!amt) return;
+    const g = mrGroup(e.property);
+    P(g).expense += amt;
+    const c = normalizeExpenseCategory(e.category, e.item);
+    cats[c] = (cats[c] || 0) + amt;
+    (cells[c] = cells[c] || {})[g] = (cells[c][g] || 0) + amt;
+    const label = String(e.item || c).trim();
+    const k = g + '|' + label.toLowerCase();
+    if(!items[k]) items[k] = { item: label, category: c, property: g, total: 0 };
+    items[k].total += amt;
+  });
+  const target = parseFloat((document.getElementById('mrTarget') || {}).value) || 40;
+  const rows = Object.values(props).sort((a, b) => mrOrder(a.property) - mrOrder(b.property) || a.property.localeCompare(b.property));
+  rows.forEach(r => { r.revenue = r.sales - r.expense; r.ratio = r.sales ? r.expense / r.sales * 100 : null; r.margin = r.sales ? r.revenue / r.sales * 100 : null; r.ok = r.ratio !== null && r.ratio <= target; });
+  rows.slice().sort((a, b) => b.revenue - a.revenue).forEach((r, i) => r.rank = i + 1);
+  const sales = rows.reduce((s, r) => s + r.sales, 0), expense = rows.reduce((s, r) => s + r.expense, 0);
+  const tot = { sales, expense, revenue: sales - expense, bookings: bookings.length,
+    ratio: sales ? expense / sales * 100 : null, margin: sales ? (sales - expense) / sales * 100 : null };
+  tot.ok = tot.ratio !== null && tot.ratio <= target;
+  const gateways = FIXED_GATEWAYS.map(g => ({ gateway: g, total: gw[g] }));
+  if(gwUnset) gateways.push({ gateway: 'Not set', total: gwUnset });
+  return {
+    from, to, target, bookings, rows, tot, gateways, cats, cells,
+    topItems: Object.values(items).sort((a, b) => b.total - a.total).slice(0, 5),
+    handover: hand.reduce((s, h) => s + toBdtNumber(h.amount, 'BDT'), 0),
+    investTotal: invest.reduce((s, e) => s + toBdtNumber(e.amount, e.currency), 0),
+    investCount: invest.length
+  };
+}
+
+// Builds every section as { title, sub?, headers, rows, foot?, narrow?, note? } so the screen,
+// Word and Excel versions all come from the same numbers.
+function buildMonthlyReportSections(r){
+  const n = v => Math.round(v).toLocaleString('en-IN');
+  const b = v => 'BDT ' + n(v);
+  const pc = (v, d) => v === null || v === undefined ? '—' : v.toFixed(d === undefined ? 2 : d) + '%';
+  const sec = [];
+  sec.push({ group: 'Statistics', title: 'Executive Overview', headers: ['Metric', 'Value'], narrow: true, rows: [
+    ['Total Sales', b(r.tot.sales)],
+    ['Total Expenses', `${b(r.tot.expense)}${r.tot.ratio !== null ? ' (' + r.tot.ratio.toFixed(1) + '% of sales)' : ''}`],
+    ['Net Profit', `${b(r.tot.revenue)}${r.tot.margin !== null ? ' (' + r.tot.margin.toFixed(1) + '% margin)' : ''}`],
+    ['Bookings', String(r.tot.bookings)],
+    ['Cash Handover (not sales)', b(r.handover)],
+    ['Investment (statement only, not expense)', b(r.investTotal)]
+  ]});
+  sec.push({ title: 'Top 5 Expense Items', headers: ['#', 'Item', 'Category', 'Property', 'Amount (BDT)'], num: [4],
+    rows: r.topItems.map((t, i) => [String(i + 1), t.item, t.category, t.property, b(t.total)]) });
+  sec.push({ title: 'Revenue Ranking', headers: ['#', 'Property', 'Sales', 'Revenue', 'Margin'], num: [2, 3, 4],
+    rows: r.rows.slice().sort((a, c) => a.rank - c.rank).map(x => [String(x.rank), x.property, b(x.sales), b(x.revenue), pc(x.margin, 1)]) });
+
+  const gwTotal = r.gateways.reduce((s, g) => s + g.total, 0);
+  sec.push({ group: 'Financials', title: 'Received by Gateway & Collection Mix', headers: ['Gateway', '% of Collections', 'Total (BDT)'], narrow: true, num: [1, 2],
+    rows: r.gateways.map(g => [g.gateway, gwTotal ? (g.total / gwTotal * 100).toFixed(1) + '%' : '0.0%', b(g.total)]),
+    foot: ['Total', gwTotal ? '100.0%' : '0.0%', b(gwTotal)] });
+  sec.push({ title: 'Property-wise Sales, Expense, Revenue & Cost Control',
+    headers: ['Property', 'Code', 'Bookings', 'Sales (BDT)', 'Expense (BDT)', 'Revenue (BDT)', 'Expense ratio', 'Profit margin', 'Vs target', 'Rank'], num: [2, 3, 4, 5, 6, 7, 9],
+    rows: r.rows.map(x => [x.property, x.code, String(x.bookings), n(x.sales), n(x.expense), n(x.revenue), pc(x.ratio), pc(x.margin), x.ratio === null ? '—' : (x.ok ? 'Within target' : 'Not in target'), String(x.rank)]),
+    foot: ['Total / Overall', '', String(r.tot.bookings), n(r.tot.sales), n(r.tot.expense), n(r.tot.revenue), pc(r.tot.ratio), pc(r.tot.margin), r.tot.ratio === null ? '—' : (r.tot.ok ? 'Within target' : 'Not in target'), ''],
+    note: `Target: expense at or below ${r.target}% of sales. Rank is by revenue.` });
+
+  const catOrder = EXPENSE_CATEGORIES.filter(c => c !== 'Investment');
+  const catTotal = catOrder.reduce((s, c) => s + (r.cats[c] || 0), 0);
+  sec.push({ group: 'Expenses', title: 'Category-wise Expense Summary', headers: ['Expense Category', 'Total Expense (BDT)'], narrow: true, num: [1],
+    rows: catOrder.map(c => [c, r.cats[c] ? n(r.cats[c]) : '–']), foot: ['Total Expense', n(catTotal)] });
+  const pr = r.rows.filter(x => x.expense);
+  sec.push({ title: 'Category-wise Expense Breakdown (P&L)',
+    headers: ['Category', ...pr.map(x => x.code || x.property), 'Total', '% of total'], num: pr.map((_, i) => i + 1).concat([pr.length + 1, pr.length + 2]),
+    rows: catOrder.map(c => [c, ...pr.map(x => ((r.cells[c] || {})[x.property]) ? n(r.cells[c][x.property]) : '–'), r.cats[c] ? n(r.cats[c]) : '–', catTotal ? ((r.cats[c] || 0) / catTotal * 100).toFixed(2) + '%' : '0.00%']),
+    foot: ['TOTAL EXPENSE', ...pr.map(x => n(x.expense)), n(catTotal), catTotal ? '100.00%' : '0.00%'],
+    note: pr.some(x => x.code) ? 'Codes: ' + pr.filter(x => x.code).map(x => `${x.code} = ${x.property}`).join(' · ') : '' });
+  sec.push({ title: 'Property-wise Expense Breakdown', headers: ['Property', 'Total Expense (BDT)'], narrow: true, num: [1],
+    rows: pr.slice().sort((a, c) => a.property.localeCompare(c.property)).map(x => [x.property, n(x.expense)]), foot: ['Total Expense', n(r.tot.expense)] });
+
+  const usedGw = r.gateways.filter(g => g.total).map(g => g.gateway);
+  const gwOf = c => FIXED_GATEWAYS.includes(c.gateway) ? c.gateway : 'Not set';
+  const bkRows = r.bookings.map((c, i) => {
+    const eq = toBdtNumber(c.amount, c.currency);
+    return [String(i + 1), fmtDate(c.checkin), c.guest || '—', c.property || '—', c.platform || '—',
+      c.currency === 'USD' ? fmtReceived(c.amount, c.currency) : '', n(eq), ...usedGw.map(g => gwOf(c) === g ? n(eq) : '')];
+  });
+  sec.push({ group: 'Sales', title: 'Booking-wise Collection',
+    headers: ['S/L', 'Check-in', 'Guest', 'Property', 'Platform', 'Amount Received', 'Equivalent (BDT)', ...usedGw], num: [5, 6].concat(usedGw.map((_, i) => 7 + i)),
+    rows: bkRows, foot: ['', '', 'Total', '', '', '', n(r.tot.sales), ...usedGw.map(g => n(r.gateways.find(x => x.gateway === g).total))],
+    note: `USD converted at ${USD_TO_BDT} BDT per USD.` });
+  return sec;
+}
+
+let _mrLast = null;
+function renderMonthlyReport(){
+  const paper = document.getElementById('mrPaper'); if(!paper) return;
+  populateMonthlyReportMonths();
+  const sel = document.getElementById('mrMonth');
+  const fEl = document.getElementById('mrFrom'), tEl = document.getElementById('mrTo');
+  if(!fEl.value || !tEl.value){ const bb = wrMonthBounds(sel.value) || wrMonthBounds(currentMonth); if(bb){ fEl.value = wrIso(bb[0]); tEl.value = wrIso(bb[1]); } }
+  const from = wrParse(fEl.value), to = wrParse(tEl.value);
+  const st = document.getElementById('mrStatus');
+  if(!from || !to){ paper.innerHTML = '<div class="mr-empty">Pick a From and To date.</div>'; return; }
+  if(from > to){ st.textContent = '"From" is after "To" — swap the dates.'; paper.innerHTML = ''; return; }
+  st.textContent = '';
+  const r = computeMonthlyReport(from, to);
+  const sections = buildMonthlyReportSections(r);
+  const title = sel.value !== '__custom__' ? `Greyroom — Monthly Report: ${sel.value}` : 'Greyroom — Report';
+  _mrLast = { r, sections, title, period: `${mrFmtDay(from)} – ${mrFmtDay(to)}` };
+  paper.innerHTML = monthlyReportHtml(_mrLast);
+}
+function monthlyReportHtml(m){
+  const esc = escapeHtml;
+  let h = `<h1>${esc(m.title)}</h1><div class="mr-meta">Period: <b>${esc(m.period)}</b> · All properties · Amounts in BDT · Generated ${esc(new Date().toLocaleString('en-GB'))}</div>`;
+  m.sections.forEach(s => {
+    if(s.group) h += `<h2>${esc(s.group)}</h2>`;
+    h += `<h3>${esc(s.title)}</h3>`;
+    if(!s.rows.length){ h += '<div class="mr-empty">Nothing in this period.</div>'; return; }
+    const num = new Set(s.num || []);
+    const cell = (v, i, tag) => `<${tag}${num.has(i) ? ' class="n"' : ''}>${esc(v)}</${tag}>`;
+    const cls = v => v === 'Within target' ? 'ok' : (v === 'Not in target' ? 'bad' : '');
+    h += `<table${s.narrow ? ' class="mr-narrow"' : ''}><thead><tr>${s.headers.map((x, i) => cell(x, i, 'th')).join('')}</tr></thead><tbody>` +
+      s.rows.map(row => `<tr${row.length > 2 && row[row.length - 2] === '–' && s.title.includes('(P&L)') ? ' class="zero"' : ''}>${row.map((v, i) => { const c = cls(v); return c ? `<td class="${c}">${esc(v)}</td>` : cell(v, i, 'td'); }).join('')}</tr>`).join('') +
+      (s.foot ? `<tr class="tot">${s.foot.map((v, i) => { const c = cls(v); return c ? `<td class="${c}">${esc(v)}</td>` : cell(v, i, 'td'); }).join('')}</tr>` : '') +
+      `</tbody></table>`;
+    if(s.note) h += `<p class="mr-note">${esc(s.note)}</p>`;
+  });
+  return h;
+}
+function mrFileBase(){ return ('Greyroom Report ' + (_mrLast ? _mrLast.period : '')).replace(/[^A-Za-z0-9 _.-]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function printMonthlyReport(){
+  renderMonthlyReport();
+  const old = document.title; document.title = mrFileBase();
+  window.print();
+  setTimeout(() => { document.title = old; }, 500);
+}
+function exportMonthlyReportWord(){
+  renderMonthlyReport(); if(!_mrLast) return;
+  const css = `body{font-family:Calibri,Arial,sans-serif;color:#111;} h1{font-size:20pt;margin:0;} h2{font-size:16pt;margin:18pt 0 6pt;} h3{font-size:12.5pt;color:#1f2a44;margin:12pt 0 4pt;}
+    table{border-collapse:collapse;width:100%;font-size:10pt;margin-bottom:4pt;} th,td{border:1px solid #333;padding:3pt 6pt;text-align:left;} th{background:#f2f2f2;}
+    td.n,th.n{text-align:right;} tr.tot td{font-weight:bold;background:#f2f2f2;} .ok{color:#1d7a3a;font-weight:bold;} .bad{color:#b3261e;font-weight:bold;} .mr-note,.mr-meta{font-size:9pt;color:#555;} .mr-narrow{width:60%;}`;
+  const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>${escapeHtml(_mrLast.title)}</title><style>${css}</style></head><body>${monthlyReportHtml(_mrLast)}</body></html>`;
+  const blob = new Blob(['﻿', html], { type: 'application/msword' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = mrFileBase() + '.doc'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  document.getElementById('mrStatus').textContent = 'Word file downloaded.';
+}
+function exportMonthlyReportExcel(){
+  renderMonthlyReport(); if(!_mrLast) return;
+  if(typeof XLSX === 'undefined'){ document.getElementById('mrStatus').textContent = 'Excel library not loaded yet — try again in a moment.'; return; }
+  const wb = XLSX.utils.book_new();
+  const aoa = [[_mrLast.title], ['Period: ' + _mrLast.period], []];
+  _mrLast.sections.forEach(s => {
+    if(s.group) aoa.push([s.group.toUpperCase()]);
+    aoa.push([s.title], s.headers, ...s.rows);
+    if(s.foot) aoa.push(s.foot);
+    if(s.note) aoa.push([s.note]);
+    aoa.push([]);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Report');
+  _mrLast.sections.forEach(s => {
+    const name = s.title.replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/&/g, 'and').slice(0, 31);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([s.headers, ...s.rows, ...(s.foot ? [s.foot] : [])]), name);
+  });
+  XLSX.writeFile(wb, mrFileBase() + '.xlsx');
+  document.getElementById('mrStatus').textContent = 'Excel file downloaded.';
 }
 
 function renderStatistics(){
