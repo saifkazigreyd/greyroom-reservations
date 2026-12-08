@@ -283,8 +283,8 @@
   .mr-controls label{margin:0 0 5px;}
   .mr-controls input,.mr-controls select{margin:0;}
   .mr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
-  .mr-actions button{margin:0;}
-  .mr-paper{background:#fff;color:#000;border-radius:6px;padding:0.75in 0.4in;max-width:8.5in;box-sizing:border-box;margin:0 auto 32px;font-family:'Outfit','Segoe UI',Arial,sans-serif;box-shadow:0 6px 30px rgba(0,0,0,.35);}
+  .mr-actions button{margin:0;flex:1;min-width:170px;width:auto;padding:10px 14px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;}
+  .mr-paper{background:#fff;color:#000;border-radius:6px;padding:40px 28px;max-width:1040px;overflow-x:auto;box-sizing:border-box;margin:0 auto 32px;font-family:'Outfit','Segoe UI',Arial,sans-serif;box-shadow:0 6px 30px rgba(0,0,0,.35);}
   .mr-paper .mr-title{text-align:center;font-size:30px;line-height:1.25;margin:6px 0 18px;}
   .mr-paper .mr-section{font-size:23px;margin-top:34px;border-bottom:2px solid #111;padding-bottom:4px;}
   .mr-paper h1{font-size:26px;font-weight:700;margin:0 0 4px;color:#111;letter-spacing:0;text-transform:none;}
@@ -310,7 +310,7 @@
     body{background:#fff !important;}
     body *{visibility:hidden !important;}
     #mrPaper,#mrPaper *{visibility:visible !important;}
-    #mrPaper{position:absolute;left:0;top:0;width:100%;max-width:none;margin:0;padding:0;box-shadow:none;border-radius:0;}
+    #mrPaper{position:absolute;left:0;top:0;width:100%;max-width:none;margin:0;padding:0;box-shadow:none;border-radius:0;overflow:visible;}
     #mrPaper h2{break-after:avoid;} #mrPaper table{break-inside:auto;} #mrPaper tr{break-inside:avoid;}
   }
 </style>
@@ -4653,7 +4653,7 @@ function monthlyReportHtml(m){
     const num = new Set(s.num || []);
     const td = (v, i, opts) => {
       const st = [`border:0.5pt solid #000;padding:2pt 5pt;font-size:${pt}pt;${MR_FONT}vertical-align:top;color:#000;`];
-      if(num.has(i)) st.push('text-align:right;white-space:nowrap;'); else st.push('text-align:left;');
+      if(num.has(i)) st.push('text-align:right;' + (opts.th ? '' : 'white-space:nowrap;')); else st.push('text-align:left;');
       if(opts.bold || i === 0 || i === s.boldCol) st.push('font-weight:700;');
       if(opts.fill) st.push(`background:${opts.fill};`);
       if(v === 'Within target') st.push('color:#1d7a3a;');
