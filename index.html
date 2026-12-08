@@ -4373,7 +4373,8 @@ function computeMonthlyReport(from, to){
 
 // Builds every section as { group?, title?, headers, rows, foot?, narrow?, note? } so the screen,
 // Word and Excel versions all come from the same numbers.
-let profitShares = [];   // [{name, pct}]
+const DEFAULT_PROFIT_SHARES = [{ name: 'Tomal Sir', pct: 65 }, { name: 'Tanim Sir', pct: 35 }];
+let profitShares = [];   // [{name, pct}] — empty means DEFAULT_PROFIT_SHARES
 function mrMonthsInRange(from, to){
   const a = from.getFullYear() * 12 + from.getMonth(), b = to.getFullYear() * 12 + to.getMonth();
   return [a, b];
@@ -4477,13 +4478,13 @@ function buildMonthlyReportSections(r){
     note: `Same as the Statement tab: credit = bookings received, debit = expenses (incl. investment and personal) paid from the account, by the month they are filed under. Statements start ${STATEMENT_START_MONTH}.` });
 
   // Profit handover
-  const shares = (profitShares || []).filter(x => x && x.name);
+  const shares = ((profitShares && profitShares.length) ? profitShares : DEFAULT_PROFIT_SHARES).filter(x => x && x.name);
   const pctSum = shares.reduce((s, x) => s + (Number(x.pct) || 0), 0);
-  const shRows = shares.map(x => [x.name, (Number(x.pct) || 0) + '%', neg(r.tot.revenue * (Number(x.pct) || 0) / 100)]);
-  if(shares.length && Math.abs(pctSum - 100) > 0.001) shRows.push([pctSum < 100 ? 'Not allocated' : 'Over-allocated', (100 - pctSum).toFixed(2).replace(/\.00$/, '') + '%', neg(r.tot.revenue * (100 - pctSum) / 100)]);
-  sec.push({ group: 'Profit Handover', headers: ['Name', 'Share', 'Amount (BDT)'], narrow: true, num: [1, 2],
-    rows: shRows, foot: shares.length ? ['Net profit', '100%', neg(r.tot.revenue)] : null,
-    empty: 'No shares set yet — open "Profit handover — who gets what share" above the report and add each person\'s %.',
+  const p2 = v => (Number(v) || 0).toFixed(2) + '%';
+  const shRows = shares.map(x => [x.name, p2(x.pct), neg(r.tot.revenue), neg(r.tot.revenue * (Number(x.pct) || 0) / 100)]);
+  if(shares.length && Math.abs(pctSum - 100) > 0.001) shRows.push([pctSum < 100 ? 'Not allocated' : 'Over-allocated', p2(100 - pctSum), neg(r.tot.revenue), neg(r.tot.revenue * (100 - pctSum) / 100)]);
+  sec.push({ group: 'Profit Handover', headers: ['Partner', 'Share', 'Net profit', 'Handover (BDT)'], narrow: true, num: [1, 2, 3], boldCol: 3,
+    rows: shRows, foot: ['Total', '100.00%', '', neg(r.tot.revenue)],
     note: `Net profit for the period = sales ${b(r.tot.sales)} − expense ${b(r.tot.expense)} = ${b(r.tot.revenue)}.` });
   return sec;
 }
@@ -4492,7 +4493,7 @@ function renderShareEditor(){
   const box = document.getElementById('mrShareRows'); if(!box) return;
   const ro = isViewer;
   document.getElementById('mrShareActions').style.display = ro ? 'none' : 'flex';
-  if(!window._mrShareDraft) window._mrShareDraft = (profitShares || []).map(x => ({ ...x }));
+  if(!window._mrShareDraft) window._mrShareDraft = ((profitShares && profitShares.length) ? profitShares : DEFAULT_PROFIT_SHARES).map(x => ({ ...x }));
   const d = window._mrShareDraft;
   box.innerHTML = d.length ? d.map((x, i) => `<div style="display:flex;gap:8px;margin-bottom:6px;align-items:center;">
       <input ${ro ? 'disabled' : ''} style="margin:0;flex:2;" placeholder="Name" value="${escapeHtml(x.name || '')}" oninput="_mrShareDraft[${i}].name=this.value">
@@ -4545,7 +4546,7 @@ function monthlyReportHtml(m){
     const cls = v => v === 'Within target' ? 'ok' : (v === 'Not in target' ? 'bad' : '');
     const cell = (v, i, tag) => { const c = tag === 'td' ? cls(v) : ''; return `<${tag} class="${[num.has(i) ? 'n' : '', c].join(' ').trim()}">${esc(v)}</${tag}>`; };
     h += `<table${s.narrow ? ' class="mr-narrow"' : ''}><thead><tr>${s.headers.map((x, i) => cell(x, i, 'th')).join('')}</tr></thead><tbody>` +
-      s.rows.map(row => `<tr${s.pl && row[row.length - 2] === '–' ? ' class="zero"' : ''}>${row.map((v, i) => cell(v, i, 'td')).join('')}</tr>`).join('') +
+      s.rows.map(row => `<tr${s.pl && row[row.length - 2] === '–' ? ' class="zero"' : ''}>${row.map((v, i) => i === s.boldCol ? cell(v, i, 'td').replace('<td', '<td style="font-weight:700;"') : cell(v, i, 'td')).join('')}</tr>`).join('') +
       (s.foot ? `<tr class="tot">${s.foot.map((v, i) => cell(v, i, 'td')).join('')}</tr>` : '') + `</tbody></table>`;
     if(s.note) h += `<p class="mr-note">${esc(s.note)}</p>`;
   });
