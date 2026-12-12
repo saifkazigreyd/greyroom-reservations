@@ -3525,6 +3525,10 @@ function renderConfirmed(){
   // the bank/bKash statement straightforward. Recomputed on every render, so editing,
   // removing or adding a booking updates it immediately.
   const shownTotalBdt = filtered.reduce((s,c) => s + toBdtNumber(c.amount, c.currency), 0);
+  // USD actually received (e.g. Payoneer payouts), summed in dollars before conversion.
+  const usdRows = filtered.filter(c => c.currency === 'USD' && c.amount !== null && c.amount !== undefined && c.amount !== '' && !isNaN(Number(c.amount)));
+  const shownTotalUsd = usdRows.reduce((s,c) => s + Number(c.amount), 0);
+  const usdTxt = '$' + shownTotalUsd.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
   const missingAmount = filtered.filter(c => c.amount === null || c.amount === undefined || c.amount === '').length;
 
   const summaryEl = document.getElementById('dbFilterSummary');
@@ -3536,6 +3540,7 @@ function renderConfirmed(){
 
     const scopeLabel = bits.length ? bits.join(' · ') : 'All bookings';
     let txt = `${scopeLabel} — showing ${filtered.length} of ${monthScoped.length} · `
+      + (usdRows.length ? `Total USD ${usdTxt} · ` : '')
       + `Total BDT ${Math.round(shownTotalBdt).toLocaleString('en-IN')}`;
     if(missingAmount > 0) txt += ` · ${missingAmount} with no amount yet`;
     summaryEl.textContent = txt;
@@ -3546,7 +3551,8 @@ function renderConfirmed(){
   if(footEl){
     footEl.innerHTML = filtered.length === 0 ? '' : `
       <tr style="font-weight:600;border-top:2px solid var(--line);">
-        <td colspan="8" style="text-align:right;">Total (${filtered.length} booking${filtered.length===1?'':'s'} shown)</td>
+        <td colspan="7" style="text-align:right;">Total (${filtered.length} booking${filtered.length===1?'':'s'} shown)</td>
+        <td>${usdRows.length ? usdTxt : ''}</td>
         <td>BDT ${Math.round(shownTotalBdt).toLocaleString('en-IN')}</td>
         <td colspan="2"></td>
       </tr>`;
