@@ -227,6 +227,11 @@
   .mix-fill{background:var(--brass-bright);height:100%;}
   .mix-pct{width:52px;text-align:right;flex-shrink:0;color:#9a958a;font-size:11.5px;}
 
+  .plat-table th.num,.plat-table td.num{text-align:right;white-space:nowrap;}
+  .plat-table tr.zero td{color:#6f6a60;}
+  .plat-table tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid #6b665c;}
+  .plat-table .mix-track{min-width:80px;}
+
   .threshold-note{font-size:11px;color:#7a756a;margin:8px 0 16px;}
 
   .insight-card{background:var(--ink);border-left:3px solid var(--brass);border-radius:6px;padding:12px 14px;margin-bottom:10px;font-size:12.5px;line-height:1.5;color:#d8d2c5;}
@@ -760,6 +765,12 @@
       <div class="kpi-grid" id="statKpiGrid"></div>
     </div>
 
+    <div class="panel" style="margin-bottom:24px;">
+      <h2>Platform performance — <span id="statPlatformMonth">—</span></h2>
+      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Confirmed bookings and the amount each platform brought in, highest first. USD is converted to BDT.</div>
+      <div id="statPlatformMix"></div>
+    </div>
+
     <div class="grid">
       <div class="panel">
         <h2>Property performance</h2>
@@ -878,6 +889,11 @@
       <div class="kpi-grid" id="wrKpis"></div>
     </div>
 
+    <div class="panel" style="margin-bottom:24px;">
+      <h2>Platform-wise bookings &amp; amount — <span class="wrWeekLabelP">—</span></h2>
+      <div id="wrPlatforms"></div>
+    </div>
+
     <div id="wrDetail" style="display:none;margin-bottom:24px;">
       <div style="display:flex;flex-direction:column;gap:24px;">
         <div class="panel">
@@ -929,6 +945,7 @@
         <li>Expense: business expenses logged in Financials. An expense without a date counts in the week it was logged, kept inside its own month. Weeks before November'26 are rough for this reason.</li>
         <li>Investment and personal (statement-only) expenses are left out of expense; they only show in the Statement tab. Cash handovers are not sales.</li>
         <li>Net revenue = sales − expense. The report updates by itself whenever bookings or expenses change.</li>
+        <li>Platform-wise table: the same bookings, split by platform (Airbnb, Booking.com, Travela, Stayed Before; Referred and others show only when they have bookings), highest amount first. "Vs week before" compares amounts; "Month to date" runs from the 1st to the end of the selected week.</li>
         <li>Detailed view: property is as recorded on each booking and expense ("Greyroom" covers the four rooms). Expense categories are the P&amp;L categories (Salary, Maintenance, Supplies, Utility, Service charge, Transport, Wash, Lunch, Refund, Commission, Bkash Fee). Change one from the Expense log in Financials and the report updates.</li>
       </ul>
     </details>
@@ -4124,6 +4141,51 @@ function computeStatsOverview(monthKey){
   return { totalSalesBDT, totalExpenseBDT, netProfit, netMargin, expenseRatio, bookings: confirmedM.length, totalHandover };
 }
 
+// ---------------- Platform mix (Statistics, Weekly and Monthly report) ----------------
+// The four main platforms always show (even at zero); Referred or anything else shows only
+// when it has bookings, so the totals still match sales. Sorted by amount, highest first.
+const MAIN_PLATFORMS = ['Airbnb', 'Booking.com', 'Travela', 'Stayed Before'];
+function platformOf(c){
+  const p = matchPlatformLoose(c && c.platform);
+  if(p) return p;
+  const raw = String((c && c.platform) || '').trim();
+  return raw || 'Not set';
+}
+function computePlatformMix(list){
+  const m = {};
+  MAIN_PLATFORMS.forEach(p => m[p] = { platform: p, bookings: 0, amount: 0 });
+  (list || []).forEach(c => {
+    const p = platformOf(c);
+    const r = m[p] || (m[p] = { platform: p, bookings: 0, amount: 0 });
+    r.bookings += 1; r.amount += toBdtNumber(c.amount, c.currency);
+  });
+  const total = Object.values(m).reduce((s, r) => s + r.amount, 0);
+  return Object.values(m)
+    .filter(r => MAIN_PLATFORMS.includes(r.platform) || r.bookings)
+    .map(r => ({ ...r, amount: Math.round(r.amount), share: total ? r.amount / total * 100 : 0, avg: r.bookings ? Math.round(r.amount / r.bookings) : 0 }))
+    .sort((a, b) => b.amount - a.amount || b.bookings - a.bookings || MAIN_PLATFORMS.indexOf(a.platform) - MAIN_PLATFORMS.indexOf(b.platform));
+}
+// Shared table + bar markup for the app screens (not the printed report).
+function platformMixHtml(rows, emptyText){
+  const num = v => Math.round(v).toLocaleString('en-IN');
+  const totB = rows.reduce((s, r) => s + r.bookings, 0), totA = rows.reduce((s, r) => s + r.amount, 0);
+  if(!totB) return `<div class="empty">${escapeHtml(emptyText || 'No confirmed bookings in this period.')}</div>`;
+  const max = Math.max(1, ...rows.map(r => r.amount));
+  return `<div class="table-wrap"><table class="db-table plat-table">
+    <thead><tr><th>#</th><th>Platform</th><th class="num">Bookings</th><th class="num">Amount (BDT)</th><th class="num">Share</th><th class="num">Avg / booking</th><th style="width:28%;"></th></tr></thead>
+    <tbody>${rows.map((r, i) => `<tr class="${r.bookings ? '' : 'zero'}"><td>${i + 1}</td><td><b>${escapeHtml(r.platform)}</b></td>
+      <td class="num">${r.bookings}</td><td class="num">${num(r.amount)}</td><td class="num">${r.share.toFixed(1)}%</td>
+      <td class="num">${r.bookings ? num(r.avg) : '—'}</td>
+      <td><div class="mix-track"><div class="mix-fill" style="width:${(r.amount / max * 100).toFixed(1)}%;"></div></div></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td></td><td>Total</td><td class="num">${totB}</td><td class="num">${num(totA)}</td><td class="num">100%</td><td class="num">${num(totA / totB)}</td><td></td></tr></tfoot>
+  </table></div>`;
+}
+function renderPlatformStats(){
+  const el = document.getElementById('statPlatformMix'); if(!el) return;
+  const lab = document.getElementById('statPlatformMonth'); if(lab) lab.textContent = currentMonth || '';
+  el.innerHTML = platformMixHtml(computePlatformMix(confirmed.filter(c => c.month === currentMonth)), 'No confirmed bookings this month yet.');
+}
+
 // ---------------- Weekly report ----------------
 // Weeks follow the month: 1-7, 8-14, 15-21, 22-28, and 29 to the month's last day.
 // Sales = confirmed bookings by check-in date. Expense = business expenses (no statement-only;
@@ -4171,7 +4233,7 @@ function computeWeeklyReport(){
     const y = w.getFullYear(), mo = w.getMonth(), day = w.getDate();
     const endDay = day === 29 ? wrLastDay(y, mo) : day + 6;
     const row = { key: wrIso(w), end: wrIso(new Date(y, mo, endDay)), label: `${day}–${endDay} ${WR_MONTHS[mo].slice(0,3)} ${y}`, month: `${WR_MONTHS[mo]} ${y}`,
-                  days: endDay - day + 1, bookings: 0, sales: 0, expense: 0, props: {}, cats: {}, items: [] };
+                  days: endDay - day + 1, bookings: 0, sales: 0, expense: 0, props: {}, cats: {}, items: [], bookingList: [] };
     weeks.push(row); byKey[row.key] = row;
     w = new Date(y, mo, endDay + 1);
   }
@@ -4183,7 +4245,7 @@ function computeWeeklyReport(){
     if(b){ if(d < b[0]) d = b[0]; if(d > b[1]) d = b[1]; }
     const row = byKey[wrIso(wrWeekStart(d))]; if(!row) return;
     const amt = toBdtNumber(c.amount, c.currency);
-    row.sales += amt; row.bookings += 1;
+    row.sales += amt; row.bookings += 1; row.bookingList.push(c);
     const pr = wrProp(row, c.property); pr.sales += amt; pr.bookings += 1;
   });
   bizExpenses().forEach(e => {
@@ -4271,7 +4333,37 @@ function renderWeeklyReport(){
     </tr>`).join('');
   const t = monthWeeks.reduce((a, w) => ({ days: a.days + w.days, bookings: a.bookings + w.bookings, sales: a.sales + w.sales, expense: a.expense + w.expense, net: a.net + w.net }), { days: 0, bookings: 0, sales: 0, expense: 0, net: 0 });
   renderWeeklyReportDetail(cur, fmt, num);
+  renderWeeklyPlatforms(cur, prev, monthWeeks);
   document.getElementById('wrFoot').innerHTML = `<tr><td>Month total</td><td>${t.days}</td><td>${t.bookings}</td><td>${num(t.sales)}</td><td>${num(t.expense)}</td><td>${num(t.net)}</td></tr>`;
+}
+
+// Platform-wise bookings and amount for the selected week, with the week before and the
+// month so far beside it. Rows run highest amount first for the selected week.
+function renderWeeklyPlatforms(cur, prev, monthWeeks){
+  const el = document.getElementById('wrPlatforms'); if(!el) return;
+  document.querySelectorAll('.wrWeekLabelP').forEach(x => { x.textContent = cur.label; });
+  const num = v => Math.round(v).toLocaleString('en-IN');
+  const wk = computePlatformMix(cur.bookingList);
+  const pv = prev ? computePlatformMix(prev.bookingList) : [];
+  const mtdList = monthWeeks.filter(w => w.key <= cur.key).flatMap(w => w.bookingList);
+  const mtd = computePlatformMix(mtdList);
+  const get = (arr, p) => arr.find(x => x.platform === p) || { bookings: 0, amount: 0 };
+  [...pv, ...mtd].forEach(x => { if(!wk.some(y => y.platform === x.platform) && x.bookings) wk.push({ platform: x.platform, bookings: 0, amount: 0, share: 0, avg: 0 }); });
+  const totW = wk.reduce((s, r) => s + r.amount, 0), totWB = wk.reduce((s, r) => s + r.bookings, 0);
+  const chg = (a, b) => !prev ? '—' : (b ? ((a - b) / Math.abs(b) * 100 >= 0 ? '+' : '') + ((a - b) / Math.abs(b) * 100).toFixed(1) + '%' : (a ? 'new' : '—'));
+  const mtdLabel = `${cur.month.split(' ')[0].slice(0,3)} 1–${cur.end.slice(8).replace(/^0/, '')}`;
+  el.innerHTML = `<div class="table-wrap"><table class="db-table plat-table">
+    <thead><tr><th>#</th><th>Platform</th><th class="num">Bookings</th><th class="num">Amount (BDT)</th><th class="num">Share</th>
+      <th class="num">Vs week before</th><th class="num">Month to date (${escapeHtml(mtdLabel)}): bookings · BDT</th></tr></thead>
+    <tbody>${wk.map((r, i) => { const p = get(pv, r.platform), m = get(mtd, r.platform); return `<tr class="${r.bookings ? '' : 'zero'}">
+      <td>${i + 1}</td><td><b>${escapeHtml(r.platform)}</b></td><td class="num">${r.bookings}</td><td class="num">${num(r.amount)}</td>
+      <td class="num">${totW ? (r.amount / totW * 100).toFixed(1) + '%' : '—'}</td>
+      <td class="num">${chg(r.amount, p.amount)}</td>
+      <td class="num">${m.bookings} · ${num(m.amount)}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr><td></td><td>Total</td><td class="num">${totWB}</td><td class="num">${num(totW)}</td><td class="num">${totW ? '100%' : '—'}</td>
+      <td class="num">${prev ? chg(totW, pv.reduce((s, r) => s + r.amount, 0)) : '—'}</td>
+      <td class="num">${mtdList.length} · ${num(mtd.reduce((s, r) => s + r.amount, 0))}</td></tr></tfoot>
+  </table></div>`;
 }
 
 function renderWeeklyReportDetail(cur, fmt, num){
@@ -4430,6 +4522,28 @@ function mrHistorical(to){
   return { months: idx.map(x => x.m), props, groups };
 }
 
+// Platform mix for the calendar month that holds `to` and the two months before it (oldest first).
+function mrPlatformComparison(to){
+  const now = new Date();
+  const months = [2, 1, 0].map(k => {
+    const s = new Date(to.getFullYear(), to.getMonth() - k, 1), e = new Date(s.getFullYear(), s.getMonth() + 1, 0);
+    const label = WR_MONTHS[s.getMonth()].slice(0, 3) + "'" + String(s.getFullYear()).slice(2);
+    const running = now >= s && now <= new Date(e.getFullYear(), e.getMonth(), e.getDate(), 23, 59, 59);
+    const list = confirmed.filter(c => { const d = mrBookingDate(c); return d && d >= s && d <= e; });
+    return { label: label + (running ? ' (running)' : ''), running, mix: computePlatformMix(list), count: list.length };
+  });
+  const names = [];
+  months.slice().reverse().forEach(m => m.mix.forEach(x => { if(!names.includes(x.platform)) names.push(x.platform); }));
+  const get = (m, p) => m.mix.find(x => x.platform === p) || { bookings: 0, amount: 0 };
+  const chg = (a, b) => b ? ((a - b) / Math.abs(b) * 100 >= 0 ? '+' : '') + ((a - b) / Math.abs(b) * 100).toFixed(1) + '%' : (a ? 'New' : '—');
+  const rows = names.map(p => {
+    const cells = months.map(m => get(m, p));
+    return { platform: p, cells, change: chg(cells[2].amount, cells[1].amount), sum: cells.reduce((s, c) => s + c.amount, 0) };
+  }).sort((a, b) => b.cells[2].amount - a.cells[2].amount || b.sum - a.sum || b.cells[2].bookings - a.cells[2].bookings);
+  const totals = months.map(m => ({ bookings: m.count, amount: m.mix.reduce((s, x) => s + x.amount, 0) }));
+  return { months, rows, totals, totalChange: chg(totals[2].amount, totals[1].amount) };
+}
+
 function mrLedger(acc, from, to){
   const [a, b] = mrMonthsInRange(from, to);
   const st = computeStatement(acc, 'all');
@@ -4491,6 +4605,21 @@ function buildMonthlyReportSections(r){
     ['Bookings', String(r.tot.bookings)],
     ['Cash Handover (not sales)', b(r.handover)]
   ]});
+  // Platform-wise bookings and amount for the report period, highest amount first
+  const pm = computePlatformMix(r.bookings);
+  const pmB = pm.reduce((s, x) => s + x.bookings, 0), pmA = pm.reduce((s, x) => s + x.amount, 0);
+  sec.push({ title: 'Platform-wise Bookings & Amount', headers: ['#', 'Platform', 'Bookings', 'Amount (BDT)', '% of sales', 'Avg / booking (BDT)'], num: [2, 3, 4, 5],
+    rows: pm.map((x, i) => [String(i + 1), x.platform, String(x.bookings), n(x.amount), pmA ? x.share.toFixed(1) + '%' : '—', x.bookings ? n(x.avg) : '—']),
+    foot: ['', 'Total', String(pmB), n(pmA), pmA ? '100.0%' : '—', pmB ? n(pmA / pmB) : '—'] });
+  // Platform comparison: the report's month and the two months before it
+  const cmp = mrPlatformComparison(r.to);
+  const [m1, m2, m3] = cmp.months;
+  sec.push({ title: 'Platform Comparison — Last 3 Months', headers: ['Platform',
+      m1.label + ' Bookings', m1.label + ' Amount', m2.label + ' Bookings', m2.label + ' Amount', m3.label + ' Bookings', m3.label + ' Amount', 'Change vs ' + m2.label],
+    num: [1, 2, 3, 4, 5, 6, 7],
+    rows: cmp.rows.map(x => [x.platform, ...x.cells.flatMap(c => [String(c.bookings), dash(c.amount)]), x.change]),
+    foot: ['Total', ...cmp.totals.flatMap(c => [String(c.bookings), n(c.amount)]), cmp.totalChange],
+    note: `Bookings counted by check-in date, kept inside the month they are filed under. Rows run highest amount first in ${m3.label}${m3.running ? ' (running month, still changing)' : ''}. USD converted at ${USD_TO_BDT} BDT per USD.` });
   sec.push({ title: 'Top 5 Expense Items', headers: ['#', 'Item', 'Category', 'Property', 'Amount (BDT)'],
     rows: r.topItems.map((t, i) => [String(i + 1), t.item, t.category, t.property, b(t.total)]) });
   sec.push({ title: 'Revenue Ranking:', headers: ['#', 'Property', 'Sales', 'Revenue', 'Margin'],
@@ -4570,6 +4699,8 @@ function mrDraftNotes(){
   const note = [], ach = [];
   if(sc !== null) note.push(`Sales ${word(sc, 'rose', 'fell')} ${Math.abs(sc).toFixed(1)}% vs ${prevName} at BDT ${n(r.tot.sales)}, while total expenses ${ec === null ? 'were' : (ec >= 0 ? 'rose ' : 'fell ') + Math.abs(ec).toFixed(1) + '% to'} BDT ${n(r.tot.expense)}. Net revenue therefore ${nc === null ? 'was' : (nc >= 0 ? 'rose ' : 'fell ') + Math.abs(nc).toFixed(1) + '% to'} BDT ${n(r.tot.revenue)}.`);
   else note.push(`Sales were BDT ${n(r.tot.sales)} against BDT ${n(r.tot.expense)} in expenses, leaving BDT ${n(r.tot.revenue)} net revenue.`);
+  const topPlat = computePlatformMix(r.bookings).find(x => x.bookings);
+  if(topPlat) note.push(`${topPlat.platform} brought the most sales: ${topPlat.bookings} booking${topPlat.bookings === 1 ? '' : 's'} and BDT ${n(topPlat.amount)} (${topPlat.share.toFixed(1)}% of sales).`);
   if(r.topItems[0]) note.push(`Biggest single expense line: ${r.topItems[0].item} at ${r.topItems[0].property} (BDT ${n(r.topItems[0].total)}).`);
   if(r.investTotal) note.push(`Investment of BDT ${n(r.investTotal)} is not counted as expense; it shows only in the account statements.`);
   note.push(`USD booking amounts are converted to BDT at ${USD_TO_BDT} per USD and shown rounded, so row totals can differ from the grand total by a few taka.`);
@@ -4834,6 +4965,7 @@ function renderStatistics(){
       <div class="kpi-card"><div class="kpi-label">Cash Handover</div><div class="kpi-value">BDT ${Math.round(ov.totalHandover).toLocaleString('en-IN')}</div><div class="kpi-sub">not counted in sales</div></div>
     `;
   }
+  renderPlatformStats();
   renderPropertyBars();
   renderRatioTable();
   renderCollectionMix();
