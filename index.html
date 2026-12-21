@@ -282,6 +282,19 @@
   #wrPropTable tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid #6b665c;}
   .wr-notes ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 
+  /* ---------- Staff panel: own colour theme, entry + statement only ---------- */
+  body.theme-staff{
+    --ink:#0D1B2A; --ink-soft:#15283C; --ink-softer:#1D3550; --parchment:#E4EEF6;
+    --brass:#2FA69A; --brass-bright:#62D0C3; --green:#5DA876; --red:#E0705A;
+    --line:rgba(190,220,240,0.17);
+  }
+  body.theme-staff header{border-bottom:2px solid var(--brass);}
+  body.theme-staff .gate-card{border-top:4px solid var(--brass);}
+  body.theme-staff .db-table tr:hover td{background:rgba(47,166,154,0.08);}
+  body.theme-staff :is(.subtitle,.gate-sub,label,.db-table th,.tab-btn:not(.active),.empty,.card-meta,.card-by,.card-notes,.loading-line,.kpi-label,.kpi-sub,.manage-props summary,.bulk-total,.bulk-row .hint,.modal-sub,[style*="#9a958a"],[style*="#8f897d"],[style*="#7a756a"]){color:#93A9BC !important;}
+  body.theme-staff :is(.who,.logout-btn,.stats,.btn-ghost,.month-pill:not(.active),.card-plat,.card-meta b,.db-table td){color:#C6D6E3;}
+  body.role-staff .no-staff{display:none !important;}
+
   /* ---------- Monthly report ---------- */
   .mr-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;}
   .mr-controls > div{min-width:140px;}
@@ -325,7 +338,7 @@
 <!-- ============ GATE: bootstrap / login ============ -->
 <div class="gate" id="gateScreen">
   <div class="gate-card">
-    <div class="gate-brand">Grey<span>room</span> Reservations</div>
+    <div class="gate-brand">Grey<span>room</span> <b id="gatePanelName" style="font-weight:600;">Reservations</b></div>
     <div class="gate-sub" id="gateSub">Loading…</div>
 
     <div id="bootstrapForm" style="display:none;">
@@ -352,8 +365,8 @@
 
   <header>
     <div>
-      <div class="brand">Grey<span>room</span> Reservations</div>
-      <div class="subtitle">Airbnb + Booking.com → review → confirmed database</div>
+      <div class="brand">Grey<span>room</span> <b id="appPanelName" style="font-weight:600;">Reservations</b></div>
+      <div class="subtitle no-staff">Airbnb + Booking.com → review → confirmed database</div>
     </div>
     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;">
       <div class="who">
@@ -373,13 +386,13 @@
 
   <div class="tabs" id="tabBar">
     <button class="tab-btn active" data-tab="reservations" onclick="switchTab('reservations')">Reservations</button>
-    <button class="tab-btn" data-tab="financials" onclick="switchTab('financials')">Financials</button>
+    <button class="tab-btn" data-tab="financials" onclick="switchTab('financials')" id="finTabBtn">Financials</button>
     <button class="tab-btn" data-tab="statement" onclick="switchTab('statement')">Statement</button>
-    <button class="tab-btn" data-tab="statistics" onclick="switchTab('statistics')">Statistics</button>
-    <button class="tab-btn" data-tab="analysis" onclick="switchTab('analysis')">Expense &amp; Revenue Analysis</button>
-    <button class="tab-btn" data-tab="report" onclick="switchTab('report')">Weekly Report</button>
-    <button class="tab-btn" data-tab="monthly" onclick="switchTab('monthly')">Monthly Report</button>
-    <button class="tab-btn" data-tab="admin" onclick="switchTab('admin')" id="adminTabBtn" style="display:none;">Manage access</button>
+    <button class="tab-btn no-staff" data-tab="statistics" onclick="switchTab('statistics')">Statistics</button>
+    <button class="tab-btn no-staff" data-tab="analysis" onclick="switchTab('analysis')">Expense &amp; Revenue Analysis</button>
+    <button class="tab-btn no-staff" data-tab="report" onclick="switchTab('report')">Weekly Report</button>
+    <button class="tab-btn no-staff" data-tab="monthly" onclick="switchTab('monthly')">Monthly Report</button>
+    <button class="tab-btn no-staff" data-tab="admin" onclick="switchTab('admin')" id="adminTabBtn" style="display:none;">Manage access</button>
   </div>
 
   <div id="tab-reservations">
@@ -452,7 +465,7 @@
         <textarea id="f-notes" placeholder="Any special request, ID verification pending, etc."></textarea>
         <button class="btn" onclick="addPending()">Add to pending queue</button>
 
-        <details class="manage-props">
+        <details class="manage-props no-staff">
           <summary>Manage properties (rename / add / remove)</summary>
           <div class="prop-tags" id="propTags"></div>
           <div class="add-prop-row">
@@ -477,7 +490,7 @@
 
         <div class="panel">
           <h2>Confirmed database</h2>
-          <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;">
+          <div class="no-staff" style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;">
             <label for="excelImportInput" class="btn-ghost" style="margin:0;padding:9px 14px;cursor:pointer;display:inline-block;">Import from Excel (.xlsx)</label>
             <input type="file" id="excelImportInput" accept=".xlsx,.xls" style="display:none;" onchange="handleExcelImport(event)">
             <span id="importStatus" style="font-size:11.5px;color:#8f897d;"></span>
@@ -607,7 +620,7 @@
         </label>
         <button class="btn" onclick="addExpense()">Add expense</button>
 
-        <details class="manage-props">
+        <details class="manage-props no-staff">
           <summary>Manage properties (rename / add / remove)</summary>
           <div class="prop-tags" id="propTagsFin"></div>
           <div class="add-prop-row">
@@ -619,7 +632,7 @@
       </div>
 
       <div style="display:flex;flex-direction:column;gap:24px;">
-        <div class="panel">
+        <div class="panel no-staff">
           <h2>Received by gateway</h2>
           <div class="table-wrap">
             <table class="db-table">
@@ -629,7 +642,7 @@
           </div>
         </div>
 
-        <div class="panel">
+        <div class="panel no-staff">
           <h2>Cash handover (not sales)</h2>
           <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
             Internal tracking only — how much cash has been handed over. This is separate from sales and is never counted in gateway or revenue totals.
@@ -642,7 +655,7 @@
           </div>
         </div>
 
-        <div class="panel">
+        <div class="panel no-staff">
           <h2>Property-wise sales, expense &amp; revenue</h2>
           <div class="table-wrap">
             <table class="db-table">
@@ -652,7 +665,7 @@
           </div>
         </div>
 
-        <div class="panel">
+        <div class="panel no-staff">
           <h2>Category-wise expense breakdown (P&amp;L) — <span id="catPlMonth">—</span></h2>
           <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
             Every expense this month by category and property. <b style="color:var(--brass-bright);">Supplies</b> = everything purchased. <b style="color:var(--brass-bright);">Investment</b> (bought now for future use) is not an expense: it only shows in the Statement tab, under the account it was paid from. To change a category, use the dropdown in the Expense log below, or Edit.
@@ -660,7 +673,7 @@
           <div id="catPlTable"></div>
         </div>
 
-        <div class="panel">
+        <div class="panel no-staff">
           <h2>Property-wise expense breakdown</h2>
           <div class="table-wrap">
             <table class="db-table">
@@ -685,7 +698,7 @@
           <div id="expenseEmpty" class="empty" style="display:none;">No expenses logged yet.</div>
         </div>
 
-        <div class="panel">
+        <div class="panel no-staff">
           <h2>Monthly requisition list</h2>
           <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
             Every item bought across <b style="color:var(--brass-bright);">all properties</b> this month, combined into one list — sorted by category, so you can buy in bulk for one requisition run instead of property by property.
@@ -699,7 +712,7 @@
           <div id="requisitionEmpty" class="empty" style="display:none;">No expenses logged yet this month.</div>
         </div>
 
-        <div class="panel" id="recalcPanel" style="display:none;">
+        <div class="panel no-staff" id="recalcPanel" style="display:none;">
           <h2>Recalculate</h2>
           <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
             Owner-only. Re-checks every booking and expense: removes exact duplicates (e.g. from importing the same Excel file more than once), fixes any amount that isn't a valid number, and refreshes all totals from scratch.
@@ -708,7 +721,7 @@
           <div id="recalcStatus" style="font-size:11.5px;color:#8f897d;margin-top:10px;"></div>
         </div>
 
-        <div class="panel" id="exportPanel" style="display:none;">
+        <div class="panel no-staff" id="exportPanel" style="display:none;">
           <h2>Export full report</h2>
           <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Owner-only. Exports Reservations, Financials, Statement and Statistics together. The Statement part uses the period picked in the Statement tab.</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
@@ -744,7 +757,7 @@
             <option value="all">All months (from November'26)</option>
           </select>
         </div>
-        <button class="btn-ghost" style="margin:0;padding:11px 16px;" onclick="exportStatementCsv()">Download CSV</button>
+        <button class="btn-ghost no-staff" style="margin:0;padding:11px 16px;" onclick="exportStatementCsv()">Download CSV</button>
       </div>
       <div class="kpi-grid" id="stmtAccounts" style="margin-bottom:14px;"></div>
       <div class="kpi-grid" id="stmtKpis" style="margin-bottom:18px;"></div>
@@ -1005,6 +1018,7 @@
         <label>Role</label>
         <select id="np-role">
           <option value="member">Member — can add/accept/reject bookings</option>
+          <option value="staff">Staff — booking &amp; expense entry/edit + statement only (own colour theme)</option>
           <option value="viewer">Viewer — can only view, no changes</option>
           <option value="admin">Admin — can also manage access</option>
         </select>
@@ -1207,6 +1221,29 @@ let months = [];         // e.g. ["July'26", "August'26"] — live tracked month
 let currentMonth = null; // which month tab is active right now
 let session = null;    // {name, code, role}
 let isViewer = false;
+
+// ---------------- Staff role ----------------
+// Staff can add/edit bookings and expenses and look at the statement — nothing else.
+// .no-staff elements are hidden by CSS; the functions behind them refuse too.
+const STAFF_TABS = ['reservations', 'financials', 'statement'];
+const PANEL_KEY = 'greyroom-panel'; // remembers which look the sign-in screen should have on this device
+function isStaff(){ return !!session && session.role === 'staff'; }
+function staffBlocked(){
+  if(!isStaff()) return false;
+  showToast('Your access does not include this');
+  return true;
+}
+function setPanelTheme(staff){
+  document.body.classList.toggle('theme-staff', staff);
+  document.getElementById('gatePanelName').textContent = staff ? 'Staff Panel' : 'Reservations';
+  document.getElementById('appPanelName').textContent = staff ? 'Staff Panel' : 'Reservations';
+}
+function initPanelTheme(){
+  let staff = false;
+  try{ staff = localStorage.getItem(PANEL_KEY) === 'staff'; }catch(e){}
+  if(new URLSearchParams(location.search).get('panel') === 'staff') staff = true;
+  setPanelTheme(staff);
+}
 let bootstrapOverride = false; // set after one warned attempt when storage can't be verified
 
 function uid(){ return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
@@ -1665,7 +1702,7 @@ async function pullFromServer(reason, prefetched){
     }
     const accStr = all['greyroom:access-list'] || '';
     if(accStr && bulkCache && accStr !== (bulkCache['greyroom:access-list'] || '')){
-      try{ accessList = JSON.parse(accStr); bulkCache['greyroom:access-list'] = accStr; changed = true; }catch(e){}
+      try{ accessList = JSON.parse(accStr); bulkCache['greyroom:access-list'] = accStr; refreshOwnRole(); changed = true; }catch(e){}
     }
     const logStr = all['greyroom:activity-log'] || '';
     if(logStr && bulkCache && logStr !== (bulkCache['greyroom:activity-log'] || '')){
@@ -1897,9 +1934,8 @@ async function doLogout(){
   document.getElementById('gateError').textContent = '';
 }
 
-async function enterApp(){
-  document.getElementById('gateScreen').style.display = 'none';
-  document.getElementById('appScreen').style.display = 'block';
+// Everything on screen that depends on who is signed in.
+function applyRoleUI(){
   document.getElementById('whoName').textContent = session.name;
   const roleEl = document.getElementById('whoRole');
   roleEl.textContent = session.role;
@@ -1916,6 +1952,30 @@ async function enterApp(){
   if(waRow) waRow.style.display = isViewer ? 'none' : 'flex';
   document.getElementById('exportPanel').style.display = session.role === 'admin' ? 'block' : 'none';
   document.getElementById('recalcPanel').style.display = session.role === 'admin' ? 'block' : 'none';
+
+  const staff = isStaff();
+  document.body.classList.toggle('role-staff', staff);
+  setPanelTheme(staff);
+  document.getElementById('finTabBtn').textContent = staff ? 'Expenses' : 'Financials';
+  try{ if(staff) localStorage.setItem(PANEL_KEY, 'staff'); else localStorage.removeItem(PANEL_KEY); }catch(e){}
+}
+
+// An admin changed this person's role on another device: apply it without waiting for a new sign-in.
+function refreshOwnRole(){
+  if(!session) return;
+  const me = accessList.find(p => p.code.toUpperCase() === String(session.code).toUpperCase());
+  if(!me || me.role === session.role) return;
+  session.role = me.role;
+  applyRoleUI();
+  const open = document.querySelector('.tab-btn.active');
+  if((isStaff() && open && !STAFF_TABS.includes(open.dataset.tab)) || (open && open.dataset.tab === 'admin' && session.role !== 'admin')) switchTab('reservations');
+}
+
+async function enterApp(){
+  document.getElementById('gateScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'block';
+  applyRoleUI();
+  switchTab('reservations'); // never land on a tab left open by the previous person
 
   await loadData();
   startLiveSync();
@@ -2374,6 +2434,7 @@ function findHistoricalTablesInSheet(rows){
 }
 
 async function handleExcelImport(event){
+  if(staffBlocked()){ event.target.value = ''; return; }
   const file = event.target.files[0];
   if(!file) return;
   const statusEl = document.getElementById('importStatus');
@@ -2693,6 +2754,7 @@ async function addMonth(){
 }
 
 function switchTab(tab){
+  if(isStaff() && !STAFF_TABS.includes(tab)) return;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.getElementById('tab-reservations').style.display = tab === 'reservations' ? 'block' : 'none';
   document.getElementById('tab-financials').style.display = tab === 'financials' ? 'block' : 'none';
@@ -2743,6 +2805,7 @@ function renderProperties(){
   }
 }
 async function addProperty(inputId){
+  if(staffBlocked()) return;
   const input = document.getElementById(inputId || 'newPropInput');
   const val = input.value.trim();
   if(!val) return;
@@ -2752,6 +2815,7 @@ async function addProperty(inputId){
   logActivity(`added property "${val}"`);
 }
 async function removeProperty(i){
+  if(staffBlocked()) return;
   const val = properties[i];
   const used = countPropertyUsage(val);
   if(used > 0 && !confirm(`"${val}" is used in ${used} record(s). Removing it from the list keeps those records but the name will no longer appear in dropdowns. Continue?`)) return;
@@ -2776,6 +2840,7 @@ function cancelRenameProperty(){ editingPropertyIndex = -1; renderProperties(); 
 // Renames a property everywhere: the list, every pending/confirmed booking, every
 // expense, every handover, and the imported historical month-by-month tables.
 async function renameProperty(i){
+  if(staffBlocked()) return;
   const inp = visibleRenameInput();
   const oldName = properties[i];
   const newName = (inp ? inp.value : '').trim();
@@ -3437,7 +3502,7 @@ function renderPending(){
       <div class="card-actions">
         <button class="accept-btn" onclick="acceptBooking('${p.id}')">Accept → Confirm</button>
         <button class="btn-ghost" style="margin:0;flex:0 0 auto;padding:8px 12px;" onclick="openEditBooking('${p.id}','pending')">Edit</button>
-        <button class="reject-btn" onclick="rejectBooking('${p.id}')">Reject</button>
+        <button class="reject-btn no-staff" onclick="rejectBooking('${p.id}')">Reject</button>
       </div>`}
     </div>
   `).join('');
@@ -3456,6 +3521,7 @@ async function acceptBooking(id){
   logActivity(`accepted the booking for ${entry.guest} (${entry.property})`);
 }
 async function rejectBooking(id){
+  if(staffBlocked()) return;
   const idx = pending.findIndex(p => p.id === id);
   if(idx === -1) return;
   const entry = pending[idx];
@@ -3596,11 +3662,12 @@ function renderConfirmed(){
       <td>${fmtReceived(c.amount, c.currency)}</td>
       <td>${fmtBdtEquivalent(c.amount, c.currency)}</td>
       <td>${escapeHtml(c.gateway || '—')}</td>
-      <td>${isViewer ? '' : `<button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="openEditBooking('${c.id}','confirmed')">Edit</button> <button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="removeConfirmed('${c.id}')">Remove</button>`}</td>
+      <td>${isViewer ? '' : `<button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="openEditBooking('${c.id}','confirmed')">Edit</button> <button class="btn-ghost no-staff" style="margin:0;padding:5px 10px;font-size:11px;" onclick="removeConfirmed('${c.id}')">Remove</button>`}</td>
     </tr>
   `).join('');
 }
 async function removeConfirmed(id){
+  if(staffBlocked()) return;
   const idx = confirmed.findIndex(c => c.id === id);
   if(idx === -1) return;
   const entry = confirmed[idx];
@@ -3651,6 +3718,7 @@ async function addExpense(){
   logActivity(`logged an expense of ${fmtReceived(amount, currency)} for ${property} (${category})${gateway ? ' paid from ' + gateway : ''}`);
 }
 async function removeExpense(id){
+  if(staffBlocked()) return;
   const idx = expenses.findIndex(e => e.id === id);
   if(idx === -1) return;
   const entry = expenses[idx];
@@ -4002,7 +4070,7 @@ function renderExpenseLog(){
   body.innerHTML = rows.map(e => {
     const actions = isViewer ? '' : `
       <button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="openEditExpense('${e.id}')">Edit</button>
-      <button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="removeExpense('${e.id}')">Remove</button>`;
+      <button class="btn-ghost no-staff" style="margin:0;padding:5px 10px;font-size:11px;" onclick="removeExpense('${e.id}')">Remove</button>`;
     const personal = isStatementOnly(e);
     return `<tr${personal ? ' style="opacity:.6;" title="Personal — shows in the account statement only, not counted as a Greyroom expense"' : ''}>
       <td>${e.date ? fmtDate(e.date) : '—'}</td>
@@ -5442,6 +5510,7 @@ function renderStatement(){
 }
 
 function exportStatementCsv(){
+  if(staffBlocked()) return;
   const gateway = document.getElementById('stmtGateway').value;
   const period = document.getElementById('stmtPeriod').value;
   const st = computeStatement(gateway, period);
@@ -5652,6 +5721,7 @@ function expenseRowsForExport(){
 }
 
 function exportExcelReport(){
+  if(staffBlocked()) return;
   const statusEl = document.getElementById('exportStatus');
   try{
     if(typeof XLSX === 'undefined'){ statusEl.textContent = 'Excel export library did not load — check your internet connection and try again.'; return; }
@@ -5825,6 +5895,7 @@ function buildReportSections(){
 }
 
 function exportWordReport(){
+  if(staffBlocked()) return;
   const statusEl = document.getElementById('exportStatus');
   try{
     const s = buildReportSections();
@@ -5869,6 +5940,7 @@ function exportWordReport(){
 }
 
 function exportPdfReport(){
+  if(staffBlocked()) return;
   const statusEl = document.getElementById('exportStatus');
   try{
     if(typeof window.jspdf === 'undefined'){ statusEl.textContent = 'PDF export library did not load — check your internet connection and try again.'; return; }
@@ -6031,11 +6103,13 @@ function exportPdfReport(){
 
 function renderPeople(){
   const el = document.getElementById('peopleList');
+  if(!session || session.role !== 'admin'){ el.innerHTML = ''; return; } // access codes are for admins only
   if(accessList.length === 0){ el.innerHTML = '<div class="empty">No one has access yet.</div>'; return; }
   el.innerHTML = accessList.map(p => `
     <div class="people-row">
-      <div><span class="people-name">${escapeHtml(p.name)}</span> <span class="role-pill">${escapeHtml(p.role)}</span></div>
+      <div><span class="people-name">${escapeHtml(p.name)}</span> ${p.code === session.code ? `<span class="role-pill">${escapeHtml(p.role)}</span>` : ''}</div>
       <div style="display:flex;align-items:center;gap:10px;">
+        ${p.code === session.code ? '' : `<select title="Role" style="margin:0;padding:4px 6px;font-size:12px;width:auto;" onchange="changePersonRole('${p.id}', this.value)">${['member','staff','viewer','admin'].map(r => `<option value="${r}"${r === p.role ? ' selected' : ''}>${r[0].toUpperCase() + r.slice(1)}</option>`).join('')}</select>`}
         <span class="people-code">${escapeHtml(p.code)}</span>
         <button class="people-remove" onclick="removePerson('${p.id}')">Remove</button>
       </div>
@@ -6056,6 +6130,18 @@ async function addPerson(){
   renderPeople();
   showToast(`Access code created for ${name}`);
   logActivity(`granted ${role} access to ${name}`);
+}
+async function changePersonRole(id, role){
+  if(session.role !== 'admin'){ showToast('Only admins can change roles'); return; }
+  const person = accessList.find(p => p.id === id);
+  if(!person || person.role === role) return;
+  if(person.code === session.code){ showToast("You can't change your own role"); renderPeople(); return; }
+  const old = person.role;
+  person.role = role;
+  await saveAccessList();
+  renderPeople();
+  showToast(`${person.name} is now ${role}`);
+  logActivity(`changed ${person.name}'s role from ${old} to ${role}`);
 }
 async function removePerson(id){
   if(session.role !== 'admin'){ showToast('Only admins can remove access'); return; }
@@ -6096,6 +6182,7 @@ function hideClearConfirm(){
 }
 // ---------------- Backup & restore ----------------
 function downloadBackup(){
+  if(staffBlocked()) return;
   const statusEl = document.getElementById('backupStatus');
   try{
     const payload = {
@@ -6122,6 +6209,7 @@ function downloadBackup(){
 }
 
 async function handleRestore(event){
+  if(staffBlocked()){ event.target.value = ''; return; }
   const file = event.target.files[0];
   if(!file) return;
   const statusEl = document.getElementById('backupStatus');
@@ -6191,6 +6279,7 @@ async function syncMonthToSheetNow(mk){
 }
 
 async function rebuildAllMonthSheets(){
+  if(staffBlocked()) return;
   const statusEl = document.getElementById('sheetSyncStatus');
   if(typeof gasFetchWithRetry === 'undefined'){
     statusEl.textContent = 'Not available in the demo build.';
@@ -6414,6 +6503,7 @@ async function recalculateData(){
   logActivity(`ran recalculation (removed ${totalRemoved} duplicate entries${fixedAmounts ? ', fixed ' + fixedAmounts + ' invalid amounts' : ''})`);
 }
 
+initPanelTheme();
 init();
 </script>
 </body>
