@@ -319,6 +319,15 @@
   .welcome-name{font-size:28px;font-weight:600;overflow-wrap:anywhere;}
   .welcome-name span{color:var(--brass-bright);}
   .welcome-sub{font-size:13.5px;color:var(--muted);margin-top:6px;}
+  /* Statistics in the manager colours: sales must not look like expense (terracotta vs red) */
+  body.theme-manager:not(.mode-dark) :is(.bar-legend,#statPropertyBars){--brass:#C08A2E;}
+  body.theme-manager:not(.mode-dark) #tab-statistics svg :is([stroke="#C9A46E"]){stroke:#A87420;}
+  body.theme-manager:not(.mode-dark) #tab-statistics svg :is([fill="#C9A46E"]){fill:#A87420;}
+  body.theme-manager #tab-statistics svg text{fill:var(--muted);}
+  body.theme-manager #tab-statistics svg line{stroke:var(--line);}
+  body.theme-manager .cat-pl tr.zero td{color:var(--muted);}
+  body.theme-manager .mix-label{color:var(--second);}
+  body.theme-manager :is(.mix-pct,.bar-legend,.bar-legend span,.threshold-note){color:var(--muted);}
   body.role-manager .no-manager{display:none !important;}
 
   /* ---------- Monthly report ---------- */
@@ -415,7 +424,7 @@
     <button class="tab-btn active" data-tab="reservations" onclick="switchTab('reservations')">Reservations</button>
     <button class="tab-btn" data-tab="financials" onclick="switchTab('financials')" id="finTabBtn">Financials</button>
     <button class="tab-btn" data-tab="statement" onclick="switchTab('statement')">Statement</button>
-    <button class="tab-btn no-manager" data-tab="statistics" onclick="switchTab('statistics')">Statistics</button>
+    <button class="tab-btn" data-tab="statistics" onclick="switchTab('statistics')">Statistics</button>
     <button class="tab-btn no-manager" data-tab="analysis" onclick="switchTab('analysis')">Expense &amp; Revenue Analysis</button>
     <button class="tab-btn no-manager" data-tab="report" onclick="switchTab('report')">Weekly Report</button>
     <button class="tab-btn no-manager" data-tab="monthly" onclick="switchTab('monthly')">Monthly Report</button>
@@ -811,6 +820,12 @@
       <div id="statPlatformMix"></div>
     </div>
 
+    <div class="panel" style="margin-bottom:24px;">
+      <h2>Category-wise expense breakdown — <span id="statCatMonth">—</span></h2>
+      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Same table as the Monthly Report: every expense of the month by category and property.</div>
+      <div id="statCatTable"></div>
+    </div>
+
     <div class="grid">
       <div class="panel">
         <h2>Property performance</h2>
@@ -1045,7 +1060,7 @@
         <label>Role</label>
         <select id="np-role">
           <option value="member">Member — can add/accept/reject bookings</option>
-          <option value="manager">Manager — booking &amp; expense entry/edit + statement only (own colour theme)</option>
+          <option value="manager">Manager — booking &amp; expense entry/edit + statement &amp; statistics (own colour theme)</option>
           <option value="viewer">Viewer — can only view, no changes</option>
           <option value="admin">Admin — can also manage access</option>
         </select>
@@ -1257,9 +1272,9 @@ let session = null;    // {name, code, role}
 let isViewer = false;
 
 // ---------------- Manager role ----------------
-// Manager can add/edit bookings and expenses and look at the statement — nothing else.
+// Manager can add/edit bookings and expenses and look at the statement and statistics — nothing else.
 // .no-manager elements are hidden by CSS; the functions behind them refuse too.
-const MANAGER_TABS = ['reservations', 'financials', 'statement'];
+const MANAGER_TABS = ['reservations', 'financials', 'statement', 'statistics'];
 const PANEL_KEY = 'greyroom-panel'; // remembers which look the sign-in screen should have on this device
 function isManager(){ return !!session && session.role === 'manager'; }
 function managerBlocked(){
@@ -5093,10 +5108,31 @@ function renderStatistics(){
     `;
   }
   renderPlatformStats();
+  renderStatCategories();
   renderPropertyBars();
   renderRatioTable();
   renderCollectionMix();
   renderHistoricalAnalysis();
+}
+
+// Taken straight from the Monthly Report's own section, so the two can never disagree.
+function renderStatCategories(){
+  const el = document.getElementById('statCatTable'); if(!el) return;
+  document.getElementById('statCatMonth').textContent = currentMonth || '';
+  const bounds = wrMonthBounds(currentMonth);
+  if(!bounds){ el.innerHTML = categoryBreakdownTableHtml(bizExpenses().filter(e => e.month === currentMonth)); return; }
+  const rep = computeMonthlyReport(bounds[0], bounds[1]);
+  const sec = buildMonthlyReportSections(rep).find(x => x.pl);
+  if(!sec || !rep.tot.expense){ el.innerHTML = '<div class="empty">No expenses logged this month yet.</div>' + (sec && sec.note ? `<div class="kpi-sub">${escapeHtml(sec.note)}</div>` : ''); return; }
+  const num = new Set(sec.num);
+  const cells = (row, tag) => row.map((v, i) => `<${tag}${num.has(i) ? ' class="num"' : ''}>${escapeHtml(v)}</${tag}>`).join('');
+  const saved = bizExpenses().filter(e => e.month === currentMonth).reduce((a, e) => a + toBdtNumber(e.amount, e.currency), 0);
+  const notes = [sec.note, Math.abs(saved - rep.tot.expense) >= 1 ? 'This table goes by each expense\'s date, like the Monthly Report. Total Expenses above goes by the month the entry was saved under, so the two differ here.' : ''].filter(Boolean);
+  el.innerHTML = `<div class="table-wrap"><table class="db-table cat-pl">
+    <thead><tr>${cells(sec.headers, 'th')}</tr></thead>
+    <tbody>${sec.rows.map(row => `<tr${rep.cats[row[0]] ? '' : ' class="zero"'}>${cells(row, 'td')}</tr>`).join('')}</tbody>
+    <tfoot><tr>${cells(sec.foot, 'td')}</tr></tfoot>
+  </table></div>` + notes.map(t => `<div class="kpi-sub" style="margin-top:10px;">${escapeHtml(t)}</div>`).join('');
 }
 
 function renderPropertyBars(){
