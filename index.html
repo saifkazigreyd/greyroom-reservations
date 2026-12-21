@@ -282,39 +282,6 @@
   #wrPropTable tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid #6b665c;}
   .wr-notes ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 
-  /* ---------- Admin layout: menu in a left sidebar, content across the full screen ----------
-     Computers only. Phones, print and every other role keep the original layout. */
-  @media screen and (min-width:1000px){
-    body.layout-side #appScreen{max-width:1760px;margin:0;padding:24px 24px 60px 232px;}
-    body.layout-side header{border:0;margin-bottom:16px;padding:0;align-items:center;min-height:34px;}
-    body.layout-side header>div:first-child{position:fixed;left:0;top:0;width:208px;padding:24px 24px;z-index:3;}
-    body.layout-side header>div:last-child{flex:1;flex-direction:row !important;justify-content:space-between;align-items:center !important;}
-    body.layout-side header .stats{order:-1;gap:28px;}
-    body.layout-side header .stats>div{display:flex;align-items:baseline;gap:7px;}
-    body.layout-side .brand{font-size:22px;line-height:1.25;}
-    body.layout-side .brand b{display:block;font-size:13px;font-weight:400 !important;color:#a8a297;letter-spacing:0.3px;}
-    body.layout-side .subtitle{display:none;}
-    body.layout-side .tabs{position:fixed;left:0;top:0;bottom:0;width:208px;margin:0;padding:104px 12px 20px;display:flex;flex-direction:column;flex-wrap:nowrap;gap:4px;background:#15181C;border:0;border-right:1px solid var(--line);z-index:2;overflow-y:auto;}
-    body.layout-side .tab-btn{width:100%;flex:none;text-align:left;border:0;border-radius:8px;padding:11px 14px;font-size:14px;line-height:1.3;background:transparent;}
-    body.layout-side .tab-btn:not(.active):hover{background:rgba(237,231,221,0.06);color:var(--parchment);}
-    body.layout-side .tab-btn.active{background:rgba(201,164,110,0.16);color:#E3C391;font-weight:600;}
-    body.layout-side .tab-btn:focus-visible{outline:2px solid var(--brass-bright);outline-offset:-2px;}
-    body.layout-side .grid{grid-template-columns:300px minmax(0,1fr);gap:18px;}
-    body.layout-side .grid>*,body.layout-side .row2>*{min-width:0;}
-    body.layout-side .row2 input[type=date]{padding-left:7px;padding-right:4px;font-size:12.5px;}
-    body.layout-side #tab-reservations .db-table :is(th,td),body.layout-side .db-table:has(#expenseBody) :is(th,td){padding-left:6px;padding-right:6px;}
-  }
-
-  @media screen and (min-width:1600px){ body.layout-side .grid{grid-template-columns:360px minmax(0,1fr);gap:24px;} }
-  @media screen and (max-width:999px){ body.layout-side .tabs{flex-wrap:wrap;} }
-  body.layout-side .grid>*{min-width:0;}
-  body.layout-side :is(#confirmedBody,#expenseBody) td:last-child:not(:first-child) button{display:block;width:100%;margin:0 0 4px !important;}
-  /* Edit / Remove stay in view while a wide table scrolls sideways */
-  body.layout-side :is(#confirmedBody,#expenseBody) td:last-child:not(:first-child){position:sticky;right:0;background:var(--ink-soft);box-shadow:-10px 0 10px -8px rgba(0,0,0,0.45);}
-  @media screen and (min-width:1000px){
-    body.layout-side #tab-analysis .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
-  }
-
   /* ---------- Manager panel: own colour theme, entry + statement only ---------- */
   body.theme-manager{
     --ink:#F8F2EA; --ink-soft:#FFFDF9; --ink-softer:#F0E6D9; --parchment:#33261E;
@@ -2061,7 +2028,6 @@ function applyRoleUI(){
 
   const manager = isManager();
   document.body.classList.toggle('role-manager', manager);
-  document.body.classList.toggle('layout-side', !!session && session.role === 'admin');
   setPanelTheme(manager);
   document.getElementById('finTabBtn').textContent = manager ? 'Expenses' : 'Financials';
   try{ if(manager) localStorage.setItem(PANEL_KEY, 'manager'); else localStorage.removeItem(PANEL_KEY); }catch(e){}
