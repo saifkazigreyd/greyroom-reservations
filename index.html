@@ -300,6 +300,19 @@
   body.theme-manager :is(.subtitle,.gate-sub,.gate-note,label,.db-table th,.tab-btn:not(.active),.empty,.card-meta,.card-by,.card-notes,.loading-line,.kpi-label,.kpi-sub,.manage-props summary,.bulk-total,.bulk-row .hint,.modal-sub,[style*="#9a958a"],[style*="#8f897d"],[style*="#7a756a"]){color:var(--muted) !important;}
   body.theme-manager :is(.who,.logout-btn,.stats,.btn-ghost,.month-pill:not(.active),.card-plat,.card-meta b,.db-table td){color:var(--second);}
   body.theme-manager :is(.btn-ghost,.logout-btn):hover{color:var(--brass-bright);}
+  /* Manager panel, dark mode (chosen per device) */
+  body.theme-manager.mode-dark{
+    --ink:#1C1210; --ink-soft:#2A1C18; --ink-softer:#3A2822; --parchment:#F5E9E0;
+    --brass:#DC7B52; --brass-bright:#F2A27E; --green:#7DBB82; --red:#F0857A;
+    --line:rgba(245,225,210,0.17); --muted:#B8A396; --second:#DECBBF;
+    color-scheme:dark;
+  }
+  body.theme-manager.mode-dark .db-table tr:hover td{background:rgba(220,123,82,0.09);}
+  body.theme-manager.mode-dark ::placeholder{color:#A08C80;}
+  body.theme-manager.mode-dark .accept-btn{color:var(--ink);}
+  body.theme-manager.mode-dark .bulk-row .drop{color:var(--red);}
+  body.theme-manager.mode-dark .modal-overlay{background:rgba(0,0,0,0.65);}
+  body:not(.role-manager) .only-manager{display:none !important;}
   .welcome{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:20px;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;}
   .welcome.show{opacity:1;visibility:visible;}
   .welcome-card{background:var(--ink-soft);color:var(--parchment);border:1px solid var(--line);border-top:4px solid var(--brass);border-radius:14px;padding:26px 40px;text-align:center;max-width:100%;box-shadow:0 18px 50px rgba(51,38,30,0.28);}
@@ -386,6 +399,7 @@
         Signed in as <b id="whoName"></b>
         <span class="role-pill" id="whoRole"></span>
         <span id="syncStatus" style="font-size:11px;color:#7a756a;">✓ Saved</span>
+        <button class="logout-btn only-manager" id="modeBtn" onclick="toggleManagerMode()">Dark mode</button>
         <button class="logout-btn" onclick="doLogout()">Log out</button>
       </div>
       <div class="stats">
@@ -1253,7 +1267,20 @@ function managerBlocked(){
   showToast('Your access does not include this');
   return true;
 }
+const MODE_KEY = 'greyroom-manager-mode'; // 'dark' or 'light', remembered on this device
+let managerDark = false;
+try{ managerDark = localStorage.getItem(MODE_KEY) === 'dark'; }catch(e){}
+function applyManagerMode(){
+  document.body.classList.toggle('mode-dark', managerDark);
+  document.getElementById('modeBtn').textContent = managerDark ? '☀ Light mode' : '☾ Dark mode';
+}
+function toggleManagerMode(){
+  managerDark = !managerDark;
+  try{ localStorage.setItem(MODE_KEY, managerDark ? 'dark' : 'light'); }catch(e){}
+  applyManagerMode();
+}
 function setPanelTheme(manager){
+  applyManagerMode();
   document.body.classList.toggle('theme-manager', manager);
   document.getElementById('gatePanelName').textContent = manager ? 'Manager Panel' : 'Reservations';
   document.getElementById('appPanelName').textContent = manager ? 'Manager Panel' : 'Reservations';
