@@ -284,15 +284,22 @@
 
   /* ---------- Staff panel: own colour theme, entry + statement only ---------- */
   body.theme-staff{
-    --ink:#0D1B2A; --ink-soft:#15283C; --ink-softer:#1D3550; --parchment:#E4EEF6;
-    --brass:#2FA69A; --brass-bright:#62D0C3; --green:#5DA876; --red:#E0705A;
-    --line:rgba(190,220,240,0.17);
+    --ink:#F8F2EA; --ink-soft:#FFFDF9; --ink-softer:#F0E6D9; --parchment:#33261E;
+    --brass:#A94F2C; --brass-bright:#8E3F20; --green:#3F7340; --red:#A82F2F;
+    --line:rgba(51,38,30,0.18); --muted:#75655A; --second:#4F4036;
+    color-scheme:light;
   }
   body.theme-staff header{border-bottom:2px solid var(--brass);}
   body.theme-staff .gate-card{border-top:4px solid var(--brass);}
-  body.theme-staff .db-table tr:hover td{background:rgba(47,166,154,0.08);}
-  body.theme-staff :is(.subtitle,.gate-sub,label,.db-table th,.tab-btn:not(.active),.empty,.card-meta,.card-by,.card-notes,.loading-line,.kpi-label,.kpi-sub,.manage-props summary,.bulk-total,.bulk-row .hint,.modal-sub,[style*="#9a958a"],[style*="#8f897d"],[style*="#7a756a"]){color:#93A9BC !important;}
-  body.theme-staff :is(.who,.logout-btn,.stats,.btn-ghost,.month-pill:not(.active),.card-plat,.card-meta b,.db-table td){color:#C6D6E3;}
+  body.theme-staff .db-table tr:hover td{background:rgba(169,79,44,0.06);}
+  body.theme-staff .bulk-row{background:var(--ink);}
+  body.theme-staff ::placeholder{color:#806F63;opacity:1;}
+  body.theme-staff .accept-btn{color:#fff;}
+  body.theme-staff .modal-overlay{background:rgba(51,38,30,0.45);}
+  body.theme-staff .toast{box-shadow:0 8px 24px rgba(51,38,30,0.25);}
+  body.theme-staff :is(.subtitle,.gate-sub,.gate-note,label,.db-table th,.tab-btn:not(.active),.empty,.card-meta,.card-by,.card-notes,.loading-line,.kpi-label,.kpi-sub,.manage-props summary,.bulk-total,.bulk-row .hint,.modal-sub,[style*="#9a958a"],[style*="#8f897d"],[style*="#7a756a"]){color:var(--muted) !important;}
+  body.theme-staff :is(.who,.logout-btn,.stats,.btn-ghost,.month-pill:not(.active),.card-plat,.card-meta b,.db-table td){color:var(--second);}
+  body.theme-staff :is(.btn-ghost,.logout-btn):hover{color:var(--brass-bright);}
   body.role-staff .no-staff{display:none !important;}
 
   /* ---------- Monthly report ---------- */
