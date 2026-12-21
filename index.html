@@ -300,6 +300,12 @@
   body.theme-staff :is(.subtitle,.gate-sub,.gate-note,label,.db-table th,.tab-btn:not(.active),.empty,.card-meta,.card-by,.card-notes,.loading-line,.kpi-label,.kpi-sub,.manage-props summary,.bulk-total,.bulk-row .hint,.modal-sub,[style*="#9a958a"],[style*="#8f897d"],[style*="#7a756a"]){color:var(--muted) !important;}
   body.theme-staff :is(.who,.logout-btn,.stats,.btn-ghost,.month-pill:not(.active),.card-plat,.card-meta b,.db-table td){color:var(--second);}
   body.theme-staff :is(.btn-ghost,.logout-btn):hover{color:var(--brass-bright);}
+  .welcome{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:20px;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;}
+  .welcome.show{opacity:1;visibility:visible;}
+  .welcome-card{background:var(--ink-soft);color:var(--parchment);border:1px solid var(--line);border-top:4px solid var(--brass);border-radius:14px;padding:26px 40px;text-align:center;max-width:100%;box-shadow:0 18px 50px rgba(51,38,30,0.28);}
+  .welcome-name{font-size:28px;font-weight:600;overflow-wrap:anywhere;}
+  .welcome-name span{color:var(--brass-bright);}
+  .welcome-sub{font-size:13.5px;color:var(--muted);margin-top:6px;}
   body.role-staff .no-staff{display:none !important;}
 
   /* ---------- Monthly report ---------- */
@@ -1091,6 +1097,13 @@
 
 </div>
 
+<div class="welcome" id="welcomeMsg" role="status">
+  <div class="welcome-card">
+    <div class="welcome-name">Welcome, <span id="welcomeName"></span>!</div>
+    <div class="welcome-sub">Greyroom Staff Panel</div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="editOverlay" style="display:none;">
   <div class="modal-card">
     <h2 id="editTitle">Edit booking</h2>
@@ -1245,6 +1258,16 @@ function setPanelTheme(staff){
   document.getElementById('gatePanelName').textContent = staff ? 'Staff Panel' : 'Reservations';
   document.getElementById('appPanelName').textContent = staff ? 'Staff Panel' : 'Reservations';
 }
+// Greets staff by name right after sign-in. Fades by itself and never blocks clicks.
+let _welcomeTimer = null;
+function showWelcome(){
+  if(!isStaff()) return;
+  document.getElementById('welcomeName').textContent = session.name;
+  document.getElementById('welcomeMsg').classList.add('show');
+  clearTimeout(_welcomeTimer);
+  _welcomeTimer = setTimeout(hideWelcome, 2800);
+}
+function hideWelcome(){ clearTimeout(_welcomeTimer); document.getElementById('welcomeMsg').classList.remove('show'); }
 function initPanelTheme(){
   let staff = false;
   try{ staff = localStorage.getItem(PANEL_KEY) === 'staff'; }catch(e){}
@@ -1934,6 +1957,7 @@ async function doLogin(){
 
 async function doLogout(){
   await logActivity('signed out');
+  hideWelcome();
   session = null;
   document.getElementById('appScreen').style.display = 'none';
   document.getElementById('gateScreen').style.display = 'flex';
@@ -1982,6 +2006,7 @@ async function enterApp(){
   document.getElementById('gateScreen').style.display = 'none';
   document.getElementById('appScreen').style.display = 'block';
   applyRoleUI();
+  showWelcome();
   switchTab('reservations'); // never land on a tab left open by the previous person
 
   await loadData();
