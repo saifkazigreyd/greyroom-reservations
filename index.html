@@ -22,6 +22,11 @@
     --green:#4F7942;
     --red:#B5533C;
     --line: rgba(237,231,221,0.14);
+    /* text greys and small tints, so a theme can restyle every screen from one place */
+    --c-muted:#9a958a; --c-muted2:#8f897d; --c-faint:#7a756a; --c-label:#a8a297;
+    --c-second:#c9c3b5; --c-cell:#d8d2c5; --c-dim:#6b665c; --c-zero:#6f6a60; --c-drop:#8a5a4a;
+    --on-green:#eef4ea; --hover:rgba(176,141,87,0.05); --tint:rgba(201,164,110,0.11); --bulk-bg:rgba(237,231,221,0.04);
+    --overlay:rgba(0,0,0,0.6); --shadow:rgba(0,0,0,0.35);
   }
   *{box-sizing:border-box;}
   body{
@@ -41,8 +46,8 @@
   }
   .gate-brand{font-family:'Outfit',sans-serif;font-weight:600;font-size:24px;margin-bottom:4px;}
   .gate-brand span{color:var(--brass-bright);}
-  .gate-sub{font-size:12.5px;color:#9a958a;margin-bottom:24px;}
-  .gate-card label{display:block;text-align:left;font-size:12px;color:#a8a297;margin:14px 0 5px;}
+  .gate-sub{font-size:12.5px;color:var(--c-muted);margin-bottom:24px;}
+  .gate-card label{display:block;text-align:left;font-size:12px;color:var(--c-label);margin:14px 0 5px;}
   .gate-card input{
     width:100%;background:var(--ink);border:1px solid var(--line);color:var(--parchment);
     padding:10px 11px;border-radius:6px;font-size:14px;letter-spacing:0.4px;
@@ -54,7 +59,7 @@
   }
   .gate-btn:hover{background:var(--brass-bright);}
   .gate-error{color:var(--red);font-size:12.5px;margin-top:12px;min-height:16px;}
-  .gate-note{font-size:11px;color:#7a756a;margin-top:18px;line-height:1.5;}
+  .gate-note{font-size:11px;color:var(--c-faint);margin-top:18px;line-height:1.5;}
 
   /* ---- app chrome ---- */
   header{
@@ -63,16 +68,16 @@
   }
   .brand{font-family:'Outfit',sans-serif;font-weight:600;font-size:26px;letter-spacing:0.5px;}
   .brand span{color:var(--brass-bright);}
-  .subtitle{font-size:12.5px;color:#9a958a;margin-top:4px;letter-spacing:0.3px;}
-  .who{font-size:12.5px;color:#c9c3b5;display:flex;align-items:center;gap:12px;}
+  .subtitle{font-size:12.5px;color:var(--c-muted);margin-top:4px;letter-spacing:0.3px;}
+  .who{font-size:12.5px;color:var(--c-second);display:flex;align-items:center;gap:12px;}
   .who b{color:var(--brass-bright);}
   .role-pill{font-size:10px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);text-transform:uppercase;letter-spacing:0.4px;}
   .logout-btn{
-    background:transparent;border:1px solid var(--line);color:#c9c3b5;padding:6px 12px;
+    background:transparent;border:1px solid var(--line);color:var(--c-second);padding:6px 12px;
     border-radius:6px;font-size:12px;cursor:pointer;
   }
   .logout-btn:hover{border-color:var(--red);color:var(--red);}
-  .stats{display:flex;gap:22px;font-size:12.5px;color:#c9c3b5;}
+  .stats{display:flex;gap:22px;font-size:12.5px;color:var(--c-second);}
   .stats b{display:block;font-size:20px;color:var(--brass-bright);font-family:'Outfit',sans-serif;font-weight:600;}
 
   .grid{display:grid;grid-template-columns:1fr;gap:24px;}
@@ -80,7 +85,7 @@
 
   .panel{background:var(--ink-soft);border:1px solid var(--line);border-radius:10px;padding:20px;}
   .panel h2{font-size:13px;text-transform:uppercase;letter-spacing:1.4px;color:var(--brass-bright);margin:0 0 16px;font-weight:600;}
-  label{display:block;font-size:12px;color:#a8a297;margin:12px 0 5px;letter-spacing:0.2px;}
+  label{display:block;font-size:12px;color:var(--c-label);margin:12px 0 5px;letter-spacing:0.2px;}
   label:first-of-type{margin-top:0;}
   input,select,textarea{
     width:100%;background:var(--ink);border:1px solid var(--line);color:var(--parchment);
@@ -95,22 +100,22 @@
     color:var(--ink);font-weight:600;font-size:13.5px;letter-spacing:0.3px;cursor:pointer;transition:background .15s;
   }
   .btn:hover{background:var(--brass-bright);}
-  .btn-ghost{background:transparent;border:1px solid var(--line);color:#c9c3b5;margin-top:8px;}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--c-second);margin-top:8px;}
   .btn-ghost:hover{border-color:var(--brass);color:var(--brass-bright);}
 
   .manage-props{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;}
-  .manage-props summary{cursor:pointer;font-size:12px;color:#9a958a;letter-spacing:0.3px;}
+  .manage-props summary{cursor:pointer;font-size:12px;color:var(--c-muted);letter-spacing:0.3px;}
   .prop-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
-  .prop-tag{background:var(--ink);border:1px solid var(--line);border-radius:20px;padding:4px 10px;font-size:11.5px;color:#c9c3b5;display:flex;align-items:center;gap:6px;}
-  .prop-tag button{background:none;border:none;color:#8a5a4a;cursor:pointer;font-size:13px;padding:0;line-height:1;}
-  .prop-tag button.rename{color:#9a958a;font-size:12px;}
+  .prop-tag{background:var(--ink);border:1px solid var(--line);border-radius:20px;padding:4px 10px;font-size:11.5px;color:var(--c-second);display:flex;align-items:center;gap:6px;}
+  .prop-tag button{background:none;border:none;color:var(--c-drop);cursor:pointer;font-size:13px;padding:0;line-height:1;}
+  .prop-tag button.rename{color:var(--c-muted);font-size:12px;}
   .prop-tag button.rename:hover{color:var(--brass-bright);}
   .prop-tag.editing{padding:2px 4px 2px 8px;gap:4px;}
   .prop-tag.editing input{margin:0;padding:3px 6px;font-size:11.5px;width:150px;min-width:0;}
   .prop-tag.editing button.save{background:var(--brass);color:var(--ink);border-radius:12px;padding:3px 8px;font-size:11px;font-weight:600;}
-  .prop-tag.editing button.cancel{color:#9a958a;padding:3px 4px;}
+  .prop-tag.editing button.cancel{color:var(--c-muted);padding:3px 4px;}
   .bulk-preview{margin-top:10px;display:flex;flex-direction:column;gap:8px;}
-  .bulk-row{background:rgba(237,231,221,0.04);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;}
+  .bulk-row{background:var(--bulk-bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;}
   .bulk-row.new-prop{border-color:var(--brass);}
   .bulk-row select,.bulk-row input{margin:0;padding:6px 8px;font-size:12.5px;min-width:0;}
   .bulk-row .line{display:flex;gap:6px;align-items:center;}
@@ -118,9 +123,9 @@
   .bulk-row .line .qty{width:58px;flex:none;}
   .bulk-row .line .amt{width:92px;flex:none;}
   .bulk-row .line .cat{flex:1;}
-  .bulk-row .hint{font-size:10.5px;color:#8f897d;white-space:nowrap;}
-  .bulk-row .drop{background:none;border:none;color:#8a5a4a;cursor:pointer;font-size:16px;padding:0 2px;line-height:1;flex:none;}
-  .bulk-total{display:flex;justify-content:space-between;font-size:12.5px;color:#9a958a;padding:4px 2px 0;}
+  .bulk-row .hint{font-size:10.5px;color:var(--c-muted2);white-space:nowrap;}
+  .bulk-row .drop{background:none;border:none;color:var(--c-drop);cursor:pointer;font-size:16px;padding:0 2px;line-height:1;flex:none;}
+  .bulk-total{display:flex;justify-content:space-between;font-size:12.5px;color:var(--c-muted);padding:4px 2px 0;}
   .bulk-total b{color:var(--brass-bright);}
   .add-prop-row{display:flex;gap:6px;margin-top:8px;}
   .add-prop-row input{flex:1;}
@@ -131,28 +136,28 @@
   .card.pending{border-left:3px solid var(--brass);}
   .card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;}
   .card-title{font-weight:600;font-size:15px;}
-  .card-plat{font-size:10.5px;text-transform:uppercase;letter-spacing:0.6px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:#c9c3b5;}
-  .card-meta{font-size:12.5px;color:#9a958a;margin-top:6px;line-height:1.6;}
-  .card-meta b{color:#c9c3b5;font-weight:500;}
-  .card-notes{font-size:12.5px;color:#8f897d;margin-top:8px;font-style:italic;}
-  .card-by{font-size:11px;color:#7a756a;margin-top:8px;}
+  .card-plat{font-size:10.5px;text-transform:uppercase;letter-spacing:0.6px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--c-second);}
+  .card-meta{font-size:12.5px;color:var(--c-muted);margin-top:6px;line-height:1.6;}
+  .card-meta b{color:var(--c-second);font-weight:500;}
+  .card-notes{font-size:12.5px;color:var(--c-muted2);margin-top:8px;font-style:italic;}
+  .card-by{font-size:11px;color:var(--c-faint);margin-top:8px;}
   .card-actions{display:flex;gap:8px;margin-top:14px;}
   .card-actions button{flex:1;padding:8px;border-radius:6px;border:none;cursor:pointer;font-size:12.5px;font-weight:600;letter-spacing:0.3px;}
-  .accept-btn{background:var(--green);color:#eef4ea;}
+  .accept-btn{background:var(--green);color:var(--on-green);}
   .reject-btn{background:transparent;border:1px solid var(--red)!important;color:var(--red);}
   .accept-btn:hover{opacity:0.88;}
 
   .db-table{width:100%;border-collapse:collapse;font-size:12.5px;}
-  .db-table th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:0.6px;color:#8f897d;padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600;}
-  .db-table td{padding:9px 10px;border-bottom:1px solid var(--line);color:#d8d2c5;}
-  .db-table tr:hover td{background:rgba(176,141,87,0.05);}
+  .db-table th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:0.6px;color:var(--c-muted2);padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600;}
+  .db-table td{padding:9px 10px;border-bottom:1px solid var(--line);color:var(--c-cell);}
+  .db-table tr:hover td{background:var(--hover);}
   .plat-pill{font-size:10px;padding:2px 7px;border-radius:20px;border:1px solid var(--line);white-space:nowrap;}
-  .empty{color:#7a756a;font-size:13px;text-align:center;padding:30px 10px;}
+  .empty{color:var(--c-faint);font-size:13px;text-align:center;padding:30px 10px;}
   .table-wrap{overflow-x:auto;}
   .search-bar{margin-bottom:14px;}
 
   .modal-overlay{
-    position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:60;
+    position:fixed;inset:0;background:var(--overlay);z-index:60;
     display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow-y:auto;
   }
   .modal-card{
@@ -160,37 +165,37 @@
     padding:22px;width:100%;max-width:440px;margin:auto;
   }
   .modal-card h2{font-size:13px;text-transform:uppercase;letter-spacing:1.4px;color:var(--brass-bright);margin:0 0 4px;font-weight:600;}
-  .modal-sub{font-size:12px;color:#8f897d;margin-bottom:14px;}
+  .modal-sub{font-size:12px;color:var(--c-muted2);margin-bottom:14px;}
   .modal-actions{display:flex;gap:8px;margin-top:18px;}
   .modal-actions button{flex:1;margin:0;}
 
   .toast{
     position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--brass);color:var(--ink);
     padding:10px 20px;border-radius:8px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;
-    transition:opacity .25s, transform .25s;box-shadow:0 8px 24px rgba(0,0,0,0.35);z-index:50;
+    transition:opacity .25s, transform .25s;box-shadow:0 8px 24px var(--shadow);z-index:50;
   }
   .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px);}
-  .loading-line{font-size:12px;color:#7a756a;padding:8px 0;text-align:center;}
+  .loading-line{font-size:12px;color:var(--c-faint);padding:8px 0;text-align:center;}
 
   /* people admin */
   .people-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:12.5px;gap:8px;flex-wrap:wrap;}
   .people-row:last-child{border-bottom:none;}
   .people-name{font-weight:600;}
   .people-code{font-family:monospace;color:var(--brass-bright);font-size:12px;background:var(--ink);padding:2px 7px;border-radius:5px;}
-  .people-remove{background:none;border:none;color:#8a5a4a;cursor:pointer;font-size:12px;}
+  .people-remove{background:none;border:none;color:var(--c-drop);cursor:pointer;font-size:12px;}
   .people-remove:hover{color:var(--red);}
   .month-bar{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--line);}
   .month-pill{
-    background:var(--ink-soft);border:1px solid var(--line);color:#c9c3b5;padding:6px 14px;border-radius:16px;
+    background:var(--ink-soft);border:1px solid var(--line);color:var(--c-second);padding:6px 14px;border-radius:16px;
     font-size:12.5px;cursor:pointer;font-weight:500;
   }
   .month-pill.active{background:var(--brass-bright);border-color:var(--brass-bright);color:var(--ink);font-weight:700;}
-  .month-pill.add{background:transparent;border-style:dashed;color:#8f897d;}
+  .month-pill.add{background:transparent;border-style:dashed;color:var(--c-muted2);}
   .month-bar input{padding:6px 10px;font-size:12px;width:130px;}
 
   .tabs{display:flex;gap:6px;margin-bottom:18px;}
   .tab-btn{
-    background:transparent;border:1px solid var(--line);color:#9a958a;padding:7px 14px;border-radius:20px;
+    background:transparent;border:1px solid var(--line);color:var(--c-muted);padding:7px 14px;border-radius:20px;
     font-size:12.5px;cursor:pointer;
   }
   .tab-btn.active{background:var(--brass);border-color:var(--brass);color:var(--ink);font-weight:600;}
@@ -211,27 +216,27 @@
   .notif-badge{display:inline-block;min-width:18px;padding:1px 6px;margin-left:6px;border-radius:10px;background:var(--red);color:#fff;font-size:10.5px;font-weight:700;line-height:16px;text-align:center;vertical-align:1px;}
   .notif-badge:empty{display:none;}
   .notif-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
-  .notif-day{font-size:11px;letter-spacing:0.6px;text-transform:uppercase;color:#9a958a;margin:18px 0 6px;}
+  .notif-day{font-size:11px;letter-spacing:0.6px;text-transform:uppercase;color:var(--c-muted);margin:18px 0 6px;}
   .notif-item{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:11px 8px;color:inherit;font:inherit;cursor:pointer;border-radius:6px;}
   .notif-item:hover{background:rgba(201,164,110,0.07);}
-  .notif-item.unread{background:rgba(201,164,110,0.11);}
+  .notif-item.unread{background:var(--tint);}
   .notif-dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:transparent;}
   .notif-item.unread .notif-dot{background:var(--brass-bright);}
   .notif-body{flex:1;min-width:0;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere;}
-  .notif-item:not(.unread) .notif-body{color:#a8a297;}
+  .notif-item:not(.unread) .notif-body{color:var(--c-label);}
   .notif-item.unread .notif-body b{color:var(--brass-bright);}
-  .notif-time{flex:none;font-size:11.5px;color:#8f897d;white-space:nowrap;margin-top:2px;}
-  .notif-who-role{font-size:9.5px;padding:1px 6px;margin:0 4px;border:1px solid var(--line);border-radius:10px;text-transform:uppercase;letter-spacing:0.4px;vertical-align:1px;color:#9a958a;}
-  .log-line{font-size:12px;color:#9a958a;padding:6px 0;border-bottom:1px solid var(--line);}
-  .log-line b{color:#c9c3b5;}
-  .log-time{color:#6b665c;font-size:10.5px;}
+  .notif-time{flex:none;font-size:11.5px;color:var(--c-muted2);white-space:nowrap;margin-top:2px;}
+  .notif-who-role{font-size:9.5px;padding:1px 6px;margin:0 4px;border:1px solid var(--line);border-radius:10px;text-transform:uppercase;letter-spacing:0.4px;vertical-align:1px;color:var(--c-muted);}
+  .log-line{font-size:12px;color:var(--c-muted);padding:6px 0;border-bottom:1px solid var(--line);}
+  .log-line b{color:var(--c-second);}
+  .log-time{color:var(--c-dim);font-size:10.5px;}
 
   /* Statistics tab */
   .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:6px;}
   .kpi-card{background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:14px 16px;}
-  .kpi-label{font-size:10.5px;text-transform:uppercase;letter-spacing:0.6px;color:#8f897d;}
+  .kpi-label{font-size:10.5px;text-transform:uppercase;letter-spacing:0.6px;color:var(--c-muted2);}
   .kpi-value{font-family:'Outfit',sans-serif;font-weight:600;font-size:22px;color:var(--parchment);margin-top:4px;}
-  .kpi-sub{font-size:11px;color:#7a756a;margin-top:3px;}
+  .kpi-sub{font-size:11px;color:var(--c-faint);margin-top:3px;}
   .kpi-value.good{color:var(--green);}
   .kpi-value.bad{color:var(--red);}
 
@@ -241,7 +246,7 @@
   .bar-track{background:var(--ink);border-radius:6px;height:10px;overflow:hidden;display:flex;}
   .bar-fill-sales{background:var(--brass);height:100%;}
   .bar-fill-expense{background:var(--red);height:100%;opacity:0.75;}
-  .bar-legend{display:flex;gap:16px;font-size:11px;color:#9a958a;margin-bottom:16px;}
+  .bar-legend{display:flex;gap:16px;font-size:11px;color:var(--c-muted);margin-bottom:16px;}
   .bar-legend span{display:inline-flex;align-items:center;gap:5px;}
   .legend-dot{width:8px;height:8px;border-radius:2px;display:inline-block;}
 
@@ -250,36 +255,36 @@
   .ratio-bad{background:rgba(181,83,60,0.18);color:var(--red);}
 
   .mix-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:12.5px;}
-  .mix-label{width:120px;flex-shrink:0;color:#c9c3b5;}
+  .mix-label{width:120px;flex-shrink:0;color:var(--c-second);}
   .mix-track{flex:1;background:var(--ink);border-radius:6px;height:14px;overflow:hidden;}
   .mix-fill{background:var(--brass-bright);height:100%;}
-  .mix-pct{width:52px;text-align:right;flex-shrink:0;color:#9a958a;font-size:11.5px;}
+  .mix-pct{width:52px;text-align:right;flex-shrink:0;color:var(--c-muted);font-size:11.5px;}
 
   .plat-table th.num,.plat-table td.num{text-align:right;white-space:nowrap;}
-  .plat-table tr.zero td{color:#6f6a60;}
-  .plat-table tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid #6b665c;}
+  .plat-table tr.zero td{color:var(--c-zero);}
+  .plat-table tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid var(--c-dim);}
   .plat-table .mix-track{min-width:80px;}
 
-  .threshold-note{font-size:11px;color:#7a756a;margin:8px 0 16px;}
+  .threshold-note{font-size:11px;color:var(--c-faint);margin:8px 0 16px;}
 
-  .insight-card{background:var(--ink);border-left:3px solid var(--brass);border-radius:6px;padding:12px 14px;margin-bottom:10px;font-size:12.5px;line-height:1.5;color:#d8d2c5;}
+  .insight-card{background:var(--ink);border-left:3px solid var(--brass);border-radius:6px;padding:12px 14px;margin-bottom:10px;font-size:12.5px;line-height:1.5;color:var(--c-cell);}
   .insight-card.warn{border-left-color:var(--red);}
   .insight-card.good{border-left-color:var(--green);}
   .insight-tag{display:inline-block;font-size:10px;text-transform:uppercase;letter-spacing:0.5px;padding:1px 7px;border-radius:10px;margin-right:8px;font-weight:600;}
   .insight-tag.warn{background:rgba(181,83,60,0.18);color:var(--red);}
   .insight-tag.good{background:rgba(79,121,66,0.18);color:var(--green);}
   .insight-tag.info{background:rgba(176,141,87,0.18);color:var(--brass-bright);}
-  .rank-num{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--ink);border:1px solid var(--line);font-size:11px;color:#9a958a;margin-right:8px;flex-shrink:0;}
+  .rank-num{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--ink);border:1px solid var(--line);font-size:11px;color:var(--c-muted);margin-right:8px;flex-shrink:0;}
 
   /* Weekly report tab */
   .wr-top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between;margin-bottom:18px;}
   .wr-top h2{margin:0 0 4px;}
-  .wr-sub{font-size:12px;color:#9a958a;}
-  .wr-pick{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#9a958a;text-transform:uppercase;letter-spacing:0.6px;}
+  .wr-sub{font-size:12px;color:var(--c-muted);}
+  .wr-pick{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--c-muted);text-transform:uppercase;letter-spacing:0.6px;}
   .wr-pick select{min-width:200px;}
-  .wr-lead{font-size:13.5px;line-height:1.6;color:#d8d2c5;margin:0 0 6px;}
+  .wr-lead{font-size:13.5px;line-height:1.6;color:var(--c-cell);margin:0 0 6px;}
   .wr-lead b{color:var(--parchment);}
-  .wr-note{font-size:11.5px;color:#9a958a;margin:0 0 16px;min-height:1em;}
+  .wr-note{font-size:11.5px;color:var(--c-muted);margin:0 0 16px;min-height:1em;}
   .kpi-sub.good{color:var(--green);} .kpi-sub.bad{color:var(--red);}
   .wr-scroll{overflow-x:auto;}
   .wr-chart{display:flex;align-items:flex-end;gap:18px;height:220px;padding:22px 4px 0;border-bottom:1px solid var(--line);}
@@ -290,24 +295,24 @@
   .wr-bar{width:42%;max-width:34px;border-radius:3px 3px 0 0;min-height:1px;}
   .wr-bar.s{background:var(--brass);} .wr-bar.e{background:var(--red);opacity:0.75;}
   .wr-labels{display:flex;gap:18px;padding:6px 4px 0;}
-  .wr-labels span{flex:1;min-width:54px;text-align:center;font-size:11px;color:#9a958a;}
+  .wr-labels span{flex:1;min-width:54px;text-align:center;font-size:11px;color:var(--c-muted);}
   .wr-labels span.sel{color:var(--parchment);font-weight:600;}
   #weeklyReportTable tbody tr{cursor:pointer;}
   #weeklyReportTable tbody tr.sel td{color:var(--brass-bright);font-weight:600;}
-  #weeklyReportTable tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid #6b665c;}
-  .wr-notes{font-size:11.5px;color:#9a958a;margin-top:18px;}
+  #weeklyReportTable tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid var(--c-dim);}
+  .wr-notes{font-size:11.5px;color:var(--c-muted);margin-top:18px;}
   .wr-controls{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;}
   .wr-view{display:flex;gap:6px;}
   .wr-view .month-pill{margin:0;}
   .cat-pl th.num,.cat-pl td.num{text-align:right;white-space:nowrap;}
-  .cat-pl tr.zero td{color:#6f6a60;}
+  .cat-pl tr.zero td{color:var(--c-zero);}
   .cat-pl tfoot td{font-weight:600;color:var(--brass-bright);border-top:2px solid var(--brass);}
   .wr-catrow{display:grid;grid-template-columns:minmax(90px,140px) 1fr 150px;gap:10px;align-items:center;font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--line);}
   .wr-catrow b{color:var(--parchment);font-weight:500;}
-  .wr-catrow .amt{text-align:right;white-space:nowrap;color:#d8d2c5;}
-  .wr-catrow .amt small{color:#7a756a;margin-left:6px;}
+  .wr-catrow .amt{text-align:right;white-space:nowrap;color:var(--c-cell);}
+  .wr-catrow .amt small{color:var(--c-faint);margin-left:6px;}
   .wr-cattotal{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;color:var(--parchment);padding-top:10px;}
-  #wrPropTable tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid #6b665c;}
+  #wrPropTable tfoot td{font-weight:600;color:var(--parchment);border-top:1px solid var(--c-dim);}
   .wr-notes ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 
   /* ---------- Manager panel: own colour theme, entry + statement only ---------- */
@@ -316,6 +321,8 @@
     --brass:#A94F2C; --brass-bright:#8E3F20; --green:#3F7340; --red:#A82F2F;
     --line:rgba(51,38,30,0.18); --muted:#75655A; --second:#4F4036;
     color-scheme:light;
+    --c-muted:var(--muted); --c-muted2:var(--muted); --c-faint:var(--muted); --c-label:var(--muted); --c-second:var(--second); --c-cell:var(--second); --c-dim:var(--muted); --c-zero:var(--muted); --c-drop:var(--red);
+    --hover:rgba(169,79,44,0.06); --tint:rgba(169,79,44,0.08); --bulk-bg:var(--ink); --overlay:rgba(51,38,30,0.45); --shadow:rgba(51,38,30,0.25);
   }
   body.theme-manager header{border-bottom:2px solid var(--brass);}
   body.theme-manager .gate-card{border-top:4px solid var(--brass);}
@@ -325,7 +332,7 @@
   body.theme-manager .accept-btn{color:#fff;}
   body.theme-manager .modal-overlay{background:rgba(51,38,30,0.45);}
   body.theme-manager .toast{box-shadow:0 8px 24px rgba(51,38,30,0.25);}
-  body.theme-manager :is(.subtitle,.gate-sub,.gate-note,label,.db-table th,.tab-btn:not(.active),.empty,.card-meta,.card-by,.card-notes,.loading-line,.kpi-label,.kpi-sub,.manage-props summary,.bulk-total,.bulk-row .hint,.modal-sub,[style*="#9a958a"],[style*="#8f897d"],[style*="#7a756a"]){color:var(--muted) !important;}
+  body.theme-manager :is(.subtitle,.gate-sub,.gate-note,label,.db-table th,.tab-btn:not(.active),.empty,.card-meta,.card-by,.card-notes,.loading-line,.kpi-label,.kpi-sub,.manage-props summary,.bulk-total,.bulk-row .hint,.modal-sub,[style*="--c-muted"],[style*="--c-faint"]){color:var(--muted) !important;}
   body.theme-manager :is(.who,.logout-btn,.stats,.btn-ghost,.month-pill:not(.active),.card-plat,.card-meta b,.db-table td){color:var(--second);}
   body.theme-manager :is(.btn-ghost,.logout-btn):hover{color:var(--brass-bright);}
   /* Manager panel, dark mode (chosen per device) */
@@ -334,6 +341,7 @@
     --brass:#E6D5BF; --brass-bright:#F3E6D4; --green:#86AE84; --red:#E58A7B;
     --line:rgba(244,237,228,0.14); --muted:#A69D93; --second:#D6CDC2;
     color-scheme:dark;
+    --hover:rgba(230,213,191,0.06); --tint:rgba(230,213,191,0.09); --bulk-bg:rgba(244,237,228,0.04); --overlay:rgba(0,0,0,0.65); --shadow:rgba(0,0,0,0.5);
   }
   body.theme-manager.mode-dark .db-table tr:hover td{background:rgba(230,213,191,0.06);}
   body.theme-manager.mode-dark ::placeholder{color:#978E84;}
@@ -341,6 +349,35 @@
   body.theme-manager.mode-dark .bulk-row .drop{color:var(--red);}
   body.theme-manager.mode-dark .modal-overlay{background:rgba(0,0,0,0.65);}
   body:not(.role-manager) .only-manager{display:none !important;}
+  body:not(.role-admin) .only-admin{display:none !important;}
+
+  /* ---------- Admin themes: colours are set on <body> by applyAdminTheme() ---------- */
+  body.admin-theme header{border-bottom-color:var(--brass);}
+  body.admin-theme ::placeholder{color:var(--c-faint);opacity:1;}
+  body.admin-theme :is(.btn,.gate-btn,.tab-btn.active,.month-pill.active,.toast,.add-prop-row button){color:var(--ink);}
+  body.admin-theme .accept-btn{color:var(--on-green);}
+  body.admin-theme svg text{fill:var(--c-muted2);}
+  body.admin-theme svg line[stroke^="rgba(237"]{stroke:var(--line);}
+  body.admin-theme svg [stroke="#C9A46E"]{stroke:var(--brass-bright);} body.admin-theme svg [fill="#C9A46E"]{fill:var(--brass-bright);}
+  body.admin-theme svg [stroke="#B5533C"]{stroke:var(--red);} body.admin-theme svg [fill="#B5533C"]{fill:var(--red);}
+  body.admin-theme svg [stroke="#4F7942"]{stroke:var(--green);} body.admin-theme svg [fill="#4F7942"]{fill:var(--green);}
+  body.admin-theme .mr-paper{color-scheme:light;}
+  .theme-btn{font-size:16px;line-height:1;}
+  .theme-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:61;width:440px;max-width:calc(100vw - 24px);background:var(--ink-soft);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px var(--shadow);padding:14px;text-align:left;font-size:13px;color:var(--parchment);}
+  .theme-pop h4{margin:0 0 10px;font-size:14px;font-weight:600;}
+  .theme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+  .theme-opt{border:1px solid var(--line);border-radius:9px;padding:0;background:transparent;cursor:pointer;overflow:hidden;text-align:left;color:inherit;font:inherit;}
+  .theme-opt.on{outline:2px solid var(--brass-bright);outline-offset:1px;}
+  .theme-opt .theme-sw{display:flex;height:34px;padding:0;}
+  .theme-sw i{flex:1;display:block;height:100%;} .theme-sw i:first-child{flex:2.2;}
+  .theme-opt span{display:block;padding:6px 8px;font-size:11.5px;color:var(--c-second);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .theme-custom{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);}
+  .theme-custom .row{display:flex;gap:10px;align-items:end;flex-wrap:wrap;}
+  .theme-custom label{margin:0 0 4px;}
+  .theme-custom input[type=color]{width:64px;height:34px;padding:2px;border-radius:6px;border:1px solid var(--line);background:var(--ink);cursor:pointer;}
+  .theme-custom .btn{width:auto;margin:0;padding:8px 14px;}
+  .theme-note{font-size:11.5px;color:var(--c-muted);margin-top:8px;}
+  @media (max-width:600px){ .theme-pop{position:fixed;left:12px;right:12px;top:64px;width:auto;max-width:none;} .theme-grid{grid-template-columns:repeat(2,minmax(0,1fr));} }
   .welcome{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:20px;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;}
   .welcome.show{opacity:1;visibility:visible;}
   .welcome-card{background:var(--ink-soft);color:var(--parchment);border:1px solid var(--line);border-top:4px solid var(--brass);border-radius:14px;padding:26px 40px;text-align:center;max-width:100%;box-shadow:0 18px 50px rgba(51,38,30,0.28);}
@@ -440,7 +477,7 @@
       <div class="who">
         Signed in as <b id="whoName"></b>
         <span class="role-pill" id="whoRole"></span>
-        <span id="syncStatus" style="font-size:11px;color:#7a756a;">✓ Saved</span>
+        <span id="syncStatus" style="font-size:11px;color:var(--c-faint);">✓ Saved</span>
         <span class="notif-wrap" id="notifWrap" style="display:none;">
           <button type="button" class="notif-bell" id="notifBell" onclick="toggleNotifPanel()" aria-label="Notifications" aria-haspopup="true" aria-expanded="false" title="Notifications">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -456,6 +493,24 @@
               <button class="month-pill" id="notifUnreadBtn" onclick="setNotifFilter(true)">Unread <span id="notifUnreadCount"></span></button>
             </div>
             <div id="notifList" class="notif-scroll"></div>
+          </div>
+        </span>
+        <span class="notif-wrap only-admin" id="themeWrap">
+          <button type="button" class="notif-bell theme-btn" id="themeBtn" onclick="toggleThemePicker()" aria-label="Colour theme" aria-haspopup="true" aria-expanded="false" title="Colour theme">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1.1"/><circle cx="10.5" cy="7" r="1.1"/><circle cx="15" cy="7.5" r="1.1"/></svg>
+          </button>
+          <div class="theme-pop" id="themePop" role="dialog" aria-label="Colour theme" style="display:none;">
+            <h4>Colour theme</h4>
+            <div class="theme-grid" id="themeGrid"></div>
+            <div class="theme-custom">
+              <b style="font-size:12.5px;">Your own colours</b>
+              <div class="row" style="margin-top:8px;">
+                <div><label for="themeBg">Background</label><input type="color" id="themeBg" value="#1B1F23"></div>
+                <div><label for="themeAccent">Main colour</label><input type="color" id="themeAccent" value="#C9A46E"></div>
+                <button class="btn" onclick="applyCustomTheme()">Apply</button>
+              </div>
+              <div class="theme-note">Text, borders and buttons are worked out from these two so everything stays readable. Saved on this device.</div>
+            </div>
           </div>
         </span>
         <button class="logout-btn only-manager" id="modeBtn" onclick="toggleManagerMode()">Dark mode</button>
@@ -485,7 +540,7 @@
     <div class="grid">
       <div class="panel" id="intakePanel">
         <h2>New booking notification</h2>
-        <div id="intakeViewOnlyMsg" style="display:none;font-size:13px;color:#9a958a;padding:20px 0;">
+        <div id="intakeViewOnlyMsg" style="display:none;font-size:13px;color:var(--c-muted);padding:20px 0;">
           You have view-only access. An admin or member can add new bookings.
         </div>
         <div id="intakeFormContent">
@@ -497,7 +552,7 @@
             <button class="btn-ghost" style="margin:0;flex:1;" onclick="applyQuickPaste()">Or fill the form below (single)</button>
             <button class="btn-ghost" style="margin:0;" onclick="document.getElementById('quickPaste').value='';document.getElementById('quickPasteStatus').textContent='';">Clear</button>
           </div>
-          <div id="quickPasteStatus" style="font-size:11.5px;color:#8f897d;margin-top:8px;"></div>
+          <div id="quickPasteStatus" style="font-size:11.5px;color:var(--c-muted2);margin-top:8px;"></div>
         </div>
         <label>Property</label>
         <select id="f-property"></select>
@@ -535,7 +590,7 @@
             <input id="f-amount" type="number" min="0" step="0.01" placeholder="e.g. 8500" oninput="updateConvertedPreview()">
           </div>
         </div>
-        <div id="convertedPreview" style="font-size:11.5px;color:#8f897d;margin-top:-6px;"></div>
+        <div id="convertedPreview" style="font-size:11.5px;color:var(--c-muted2);margin-top:-6px;"></div>
 
         <label>Payment gateway</label>
         <select id="f-gateway">
@@ -568,9 +623,9 @@
           <div id="waImportRow" style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;">
             <label for="waImportInput" class="btn-ghost" style="margin:0;padding:9px 14px;cursor:pointer;display:inline-block;">Import WhatsApp chat (.zip / .txt)</label>
             <input type="file" id="waImportInput" accept=".zip,.txt" style="display:none;" onchange="handleWhatsAppImport(event)">
-            <span style="font-size:11.5px;color:#8f897d;">Adds matching bookings to this queue for review</span>
+            <span style="font-size:11.5px;color:var(--c-muted2);">Adds matching bookings to this queue for review</span>
           </div>
-          <div id="waImportStatus" style="font-size:11.5px;color:#8f897d;margin-bottom:12px;"></div>
+          <div id="waImportStatus" style="font-size:11.5px;color:var(--c-muted2);margin-bottom:12px;"></div>
           <div class="cards" id="pendingList"><div class="loading-line">Loading…</div></div>
         </div>
 
@@ -579,7 +634,7 @@
           <div class="no-manager" style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;">
             <label for="excelImportInput" class="btn-ghost" style="margin:0;padding:9px 14px;cursor:pointer;display:inline-block;">Import from Excel (.xlsx)</label>
             <input type="file" id="excelImportInput" accept=".xlsx,.xls" style="display:none;" onchange="handleExcelImport(event)">
-            <span id="importStatus" style="font-size:11.5px;color:#8f897d;"></span>
+            <span id="importStatus" style="font-size:11.5px;color:var(--c-muted2);"></span>
           </div>
           <input class="search-bar" id="dbSearch" placeholder="Search guest, property, phone, ref…" oninput="debouncedRenderConfirmed()">
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px;">
@@ -604,7 +659,7 @@
             </div>
             <button class="btn-ghost" style="margin:0;padding:9px 14px;" onclick="clearDbFilters()">Clear filters</button>
           </div>
-          <div id="dbFilterSummary" style="font-size:11.5px;color:#8f897d;margin-bottom:10px;"></div>
+          <div id="dbFilterSummary" style="font-size:11.5px;color:var(--c-muted2);margin-bottom:10px;"></div>
           <div class="table-wrap">
             <table class="db-table">
               <thead><tr>
@@ -625,7 +680,7 @@
     <div class="grid">
       <div class="panel" id="expensePanel">
         <h2>Add expense</h2>
-        <div id="expenseViewOnlyMsg" style="display:none;font-size:13px;color:#9a958a;padding:20px 0;">
+        <div id="expenseViewOnlyMsg" style="display:none;font-size:13px;color:var(--c-muted);padding:20px 0;">
           You have view-only access. An admin or member can add expenses.
         </div>
         <div id="expenseFormContent">
@@ -636,7 +691,7 @@
             <button class="btn" style="margin:0;flex:1;" onclick="previewBulkExpenses()">Read &amp; preview</button>
             <button class="btn-ghost" style="margin:0;" onclick="clearBulkExpenses()">Clear</button>
           </div>
-          <div id="exBulkStatus" style="font-size:11.5px;color:#8f897d;margin-top:8px;"></div>
+          <div id="exBulkStatus" style="font-size:11.5px;color:var(--c-muted2);margin-top:8px;"></div>
           <div id="exBulkPreview" class="bulk-preview" style="display:none;"></div>
           <div id="exBulkActions" style="display:none;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
             <select id="ex-bulk-gateway" title="Paid from — applies to every line in this batch" style="margin:0;flex:1;min-width:150px;">
@@ -654,7 +709,7 @@
         <label>Property</label>
         <select id="ex-property"></select>
         <div class="row2">
-          <div><label>Category <span style="color:#8f897d;font-size:11px;font-weight:400;">(purchase = Supplies · for future = Investment, statement only)</span></label>
+          <div><label>Category <span style="color:var(--c-muted2);font-size:11px;font-weight:400;">(purchase = Supplies · for future = Investment, statement only)</span></label>
             <select id="ex-category" title="Supplies = anything we purchase. Investment = bought now for future use.">
               <option>Salary</option>
               <option>Maintenance</option>
@@ -681,7 +736,7 @@
           </div>
           <div><label id="ex-amount-label">Amount (BDT)</label><input id="ex-amount" type="number" min="0" step="0.01" placeholder="e.g. 3500" oninput="updateExpensePreview()"></div>
         </div>
-        <div id="expenseConvertedPreview" style="font-size:11.5px;color:#8f897d;margin-top:-6px;"></div>
+        <div id="expenseConvertedPreview" style="font-size:11.5px;color:var(--c-muted2);margin-top:-6px;"></div>
         <label>Paid from (payment gateway)</label>
         <select id="ex-gateway">
               <option value="">— Not specified —</option>
@@ -702,7 +757,7 @@
         <textarea id="ex-notes" placeholder="Any extra detail (optional)"></textarea>
         <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;font-weight:400;">
           <input id="ex-personal" type="checkbox" style="width:auto;margin:0;">
-          <span>Personal — statement only <span style="color:#8f897d;font-size:11.5px;">(shows in the account statement, not counted as a Greyroom expense)</span></span>
+          <span>Personal — statement only <span style="color:var(--c-muted2);font-size:11.5px;">(shows in the account statement, not counted as a Greyroom expense)</span></span>
         </label>
         <button class="btn" onclick="addExpense()">Add expense</button>
 
@@ -730,7 +785,7 @@
 
         <div class="panel no-manager">
           <h2>Cash handover (not sales)</h2>
-          <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+          <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">
             Internal tracking only — how much cash has been handed over. This is separate from sales and is never counted in gateway or revenue totals.
           </div>
           <div class="table-wrap">
@@ -753,7 +808,7 @@
 
         <div class="panel no-manager">
           <h2>Category-wise expense breakdown (P&amp;L) — <span id="catPlMonth">—</span></h2>
-          <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+          <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">
             Every expense this month by category and property. <b style="color:var(--brass-bright);">Supplies</b> = everything purchased. <b style="color:var(--brass-bright);">Investment</b> (bought now for future use) is not an expense: it only shows in the Statement tab, under the account it was paid from. To change a category, use the dropdown in the Expense log below, or Edit.
           </div>
           <div id="catPlTable"></div>
@@ -771,7 +826,7 @@
 
         <div class="panel">
           <h2>Expense by property — <span id="expPropMonth">—</span></h2>
-          <div style="font-size:12.5px;color:#9a958a;margin-bottom:12px;">Click a property to show only its entries in the expense log below.</div>
+          <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:12px;">Click a property to show only its entries in the expense log below.</div>
           <div class="table-wrap">
             <table class="db-table" id="expPropTable">
               <thead><tr><th>Property</th><th class="num">Entries</th><th class="num">Expense (BDT)</th><th class="num">Statement only (BDT)</th></tr></thead>
@@ -798,7 +853,7 @@
 
         <div class="panel no-manager">
           <h2>Monthly requisition list</h2>
-          <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+          <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">
             Every item bought across <b style="color:var(--brass-bright);">all properties</b> this month, combined into one list — sorted by category, so you can buy in bulk for one requisition run instead of property by property.
           </div>
           <div class="table-wrap">
@@ -812,22 +867,22 @@
 
         <div class="panel no-manager" id="recalcPanel" style="display:none;">
           <h2>Recalculate</h2>
-          <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+          <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">
             Owner-only. Re-checks every booking and expense: removes exact duplicates (e.g. from importing the same Excel file more than once), fixes any amount that isn't a valid number, and refreshes all totals from scratch.
           </div>
           <button class="btn-ghost" style="margin:0;" onclick="recalculateData()">Recalculate now</button>
-          <div id="recalcStatus" style="font-size:11.5px;color:#8f897d;margin-top:10px;"></div>
+          <div id="recalcStatus" style="font-size:11.5px;color:var(--c-muted2);margin-top:10px;"></div>
         </div>
 
         <div class="panel no-manager" id="exportPanel" style="display:none;">
           <h2>Export full report</h2>
-          <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Owner-only. Exports Reservations, Financials, Statement and Statistics together. The Statement part uses the period picked in the Statement tab.</div>
+          <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">Owner-only. Exports Reservations, Financials, Statement and Statistics together. The Statement part uses the period picked in the Statement tab.</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <button class="btn-ghost" style="margin:0;" onclick="exportExcelReport()">Export Excel (.xlsx)</button>
             <button class="btn-ghost" style="margin:0;" onclick="exportWordReport()">Export Word (.doc)</button>
             <button class="btn-ghost" style="margin:0;" onclick="exportPdfReport()">Export PDF (.pdf)</button>
           </div>
-          <div id="exportStatus" style="font-size:11.5px;color:#8f897d;margin-top:10px;"></div>
+          <div id="exportStatus" style="font-size:11.5px;color:var(--c-muted2);margin-top:10px;"></div>
         </div>
       </div>
     </div>
@@ -836,7 +891,7 @@
   <div id="tab-statement" style="display:none;">
     <div class="panel">
       <h2>Gateway statement</h2>
-      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+      <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">
         Account-style statements for Saif Bkash, Sajib Bkash and Tanim bhaiya (Payoneer + Brac Bank + Cash + Bkash Merchant combined). <b style="color:var(--brass-bright);">Credit</b> = booking money received (confirmed bookings), <b style="color:var(--brass-bright);">Debit</b> = expenses paid from it. Starts fresh from November'26; each month opens with the previous month's closing balance. Expenses only appear here once "Paid from" is set on them in Financials.
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;">
@@ -865,7 +920,7 @@
           <tbody id="stmtBody"></tbody>
         </table>
       </div>
-      <div id="stmtUnassigned" style="font-size:11.5px;color:#8f897d;margin-top:10px;"></div>
+      <div id="stmtUnassigned" style="font-size:11.5px;color:var(--c-muted2);margin-top:10px;"></div>
     </div>
   </div>
 
@@ -878,13 +933,13 @@
 
     <div class="panel" style="margin-bottom:24px;">
       <h2>Platform performance — <span id="statPlatformMonth">—</span></h2>
-      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Confirmed bookings and the amount each platform brought in, highest first. USD is converted to BDT.</div>
+      <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">Confirmed bookings and the amount each platform brought in, highest first. USD is converted to BDT.</div>
       <div id="statPlatformMix"></div>
     </div>
 
     <div class="panel" style="margin-bottom:24px;">
       <h2>Category-wise expense breakdown — <span id="statCatMonth">—</span></h2>
-      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Same table as the Monthly Report: every expense of the month by category and property.</div>
+      <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">Same table as the Monthly Report: every expense of the month by category and property.</div>
       <div id="statCatTable"></div>
     </div>
 
@@ -927,7 +982,7 @@
         No historical data yet — import an Excel sheet with a "Property Name" table (Sales/Expense/Revenue by month) to see trends here.
       </div>
       <div id="historicalContent" style="display:none;">
-        <div style="font-size:12.5px;color:#9a958a;margin-bottom:16px;">
+        <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:16px;">
           Imported months (e.g. April'26–June'26) are static totals from your sheet. Every month you track live in this app (July'26, August'26, ...) is calculated automatically from that month's Reservations and Financials — not from any sheet.
         </div>
         <div id="historicalChartWrap" style="margin-bottom:24px;"></div>
@@ -946,14 +1001,14 @@
 
     <div class="panel" style="margin-bottom:24px;">
       <h2>Suggestions &amp; action points</h2>
-      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Generated from current numbers using simple rules (highest cost, biggest expense ratio, negative revenue) — not AI-written commentary.</div>
+      <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">Generated from current numbers using simple rules (highest cost, biggest expense ratio, negative revenue) — not AI-written commentary.</div>
       <div id="analysisSuggestions"></div>
     </div>
 
     <div class="grid">
       <div class="panel">
         <h2>Top expense items</h2>
-        <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Which specific costs are eating the most, across all properties. Salary is left out.</div>
+        <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">Which specific costs are eating the most, across all properties. Salary is left out.</div>
         <div class="table-wrap">
           <table class="db-table">
             <thead><tr><th></th><th>Item</th><th>Category</th><th>Property</th><th>Amount (BDT)</th></tr></thead>
@@ -970,7 +1025,7 @@
 
         <div class="panel">
           <h2>Revenue ranking</h2>
-          <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Best to worst, by net revenue and margin.</div>
+          <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">Best to worst, by net revenue and margin.</div>
           <div class="table-wrap">
             <table class="db-table">
               <thead><tr><th></th><th>Property</th><th>Sales</th><th>Revenue</th><th>Margin</th></tr></thead>
@@ -1072,7 +1127,7 @@
   <div id="tab-monthly" style="display:none;">
     <div class="panel" style="margin-bottom:24px;">
       <h2>Greyroom — Monthly Report</h2>
-      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+      <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">
         Pick a month, or any from–to dates. The report below fills in by itself: Sales (every booking), Financials, Statistics, Historical Analysis, Balance Calculation with each account's statement, Profit Handover, then Note and Achievement. Investment and personal (statement-only) expenses are not counted as expense.
       </div>
       <div class="mr-controls">
@@ -1086,26 +1141,26 @@
         <button class="btn-ghost" onclick="exportMonthlyReportWord()">Download Word (.docx)</button>
         <button class="btn-ghost" onclick="exportMonthlyReportExcel()">Download Excel (.xlsx)</button>
       </div>
-      <div id="mrStatus" style="font-size:11.5px;color:#8f897d;margin-top:10px;"></div>
+      <div id="mrStatus" style="font-size:11.5px;color:var(--c-muted2);margin-top:10px;"></div>
       <details class="manage-props" id="mrNoteBox" style="margin-top:14px;">
         <summary>Note &amp; Achievement — written at the end of the report</summary>
-        <div style="font-size:12px;color:#9a958a;margin:8px 0;">One point per line. Saved for this report's dates. "Draft from numbers" writes a first version comparing with the month before — edit it before saving.</div>
+        <div style="font-size:12px;color:var(--c-muted);margin:8px 0;">One point per line. Saved for this report's dates. "Draft from numbers" writes a first version comparing with the month before — edit it before saving.</div>
         <label>Note</label><textarea id="mrNoteText" style="min-height:110px;font-size:13px;"></textarea>
         <label>Achievement</label><textarea id="mrAchText" style="min-height:110px;font-size:13px;"></textarea>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;" id="mrNoteActions">
           <button class="btn-ghost" style="margin:0;" onclick="mrDraftNotes()">Draft from numbers</button>
           <button class="btn" style="margin:0;" onclick="mrSaveNotes()">Save note &amp; achievement</button>
-          <span id="mrNoteStatus" style="font-size:11.5px;color:#8f897d;align-self:center;"></span>
+          <span id="mrNoteStatus" style="font-size:11.5px;color:var(--c-muted2);align-self:center;"></span>
         </div>
       </details>
       <details class="manage-props" id="mrShareBox" style="margin-top:14px;">
         <summary>Profit handover — who gets what share</summary>
-        <div style="font-size:12px;color:#9a958a;margin:8px 0;">Each person's share of the period's net profit (sales − expense). Saved for everyone; used in every report.</div>
+        <div style="font-size:12px;color:var(--c-muted);margin:8px 0;">Each person's share of the period's net profit (sales − expense). Saved for everyone; used in every report.</div>
         <div id="mrShareRows"></div>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;" id="mrShareActions">
           <button class="btn-ghost" style="margin:0;" onclick="mrAddShare()">+ Add person</button>
           <button class="btn" style="margin:0;" onclick="mrSaveShares()">Save shares</button>
-          <span id="mrShareStatus" style="font-size:11.5px;color:#8f897d;align-self:center;"></span>
+          <span id="mrShareStatus" style="font-size:11.5px;color:var(--c-muted2);align-self:center;"></span>
         </div>
       </details>
     </div>
@@ -1141,7 +1196,7 @@
 
     <div class="panel" style="margin-top:24px;">
       <h2>Backup &amp; restore (most reliable safety net)</h2>
-      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+      <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">
         Downloads every month, booking, expense, handover, property and access code into one file on your device.
         This file does not depend on browser storage at all, so it survives anything. Do this at the end of each working day.
       </div>
@@ -1150,30 +1205,30 @@
         <label for="restoreInput" class="btn-ghost" style="margin:0;padding:9px 14px;cursor:pointer;display:inline-block;">Restore from backup file</label>
         <input type="file" id="restoreInput" accept=".json" style="display:none;" onchange="handleRestore(event)">
       </div>
-      <div id="backupStatus" style="font-size:11.5px;color:#8f897d;margin-top:10px;"></div>
+      <div id="backupStatus" style="font-size:11.5px;color:var(--c-muted2);margin-top:10px;"></div>
     </div>
 
     <div class="panel" style="margin-top:24px;">
       <h2>Google Sheet reservation tabs</h2>
-      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+      <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">
         Each month gets its own readable tab in your Google Sheet, laid out like the Greyroom sales sheet. It updates on its own every time a booking is confirmed, edited or removed. Use this if you want to rebuild every month's tab in one go.
       </div>
       <button class="btn-ghost" style="margin:0;" onclick="rebuildAllMonthSheets()">Rebuild all month tabs</button>
-      <div id="sheetSyncStatus" style="font-size:11.5px;color:#8f897d;margin-top:10px;"></div>
+      <div id="sheetSyncStatus" style="font-size:11.5px;color:var(--c-muted2);margin-top:10px;"></div>
     </div>
 
     <div class="panel" style="margin-top:24px;">
       <h2>Migrate old data</h2>
-      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+      <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">
         This app now saves to Google Sheets instead of Claude's old storage. If any bookings, expenses, handovers, or months are still sitting in that old storage from before the switch, this pulls them in and merges them into Google Sheets. Safe to run any time — it never deletes anything.
       </div>
       <button class="btn-ghost" style="margin:0;" onclick="recoverLocalData()">Check for old data to migrate</button>
-      <div id="recoverStatus" style="font-size:11.5px;color:#8f897d;margin-top:10px;"></div>
+      <div id="recoverStatus" style="font-size:11.5px;color:var(--c-muted2);margin-top:10px;"></div>
     </div>
 
     <div class="panel" style="margin-top:24px;border:1px solid var(--red);">
       <h2 style="color:var(--red);">Danger zone</h2>
-      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">
+      <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">
         Clears all pending bookings, confirmed bookings, expenses and handovers <b style="color:var(--brass-bright);">for the currently selected month only</b> — useful if an Excel import went wrong. Other months, properties and team access are kept. This cannot be undone.
       </div>
       <button class="btn" id="clearDataBtn" style="background:var(--red);margin:0;" onclick="showClearConfirm()">Clear all data</button>
@@ -1239,7 +1294,7 @@
         <input id="ed-amount" type="number" min="0" step="0.01" placeholder="leave blank if unknown" oninput="updateEditPreview()">
       </div>
     </div>
-    <div id="editConvertedPreview" style="font-size:11.5px;color:#8f897d;margin-top:-6px;"></div>
+    <div id="editConvertedPreview" style="font-size:11.5px;color:var(--c-muted2);margin-top:-6px;"></div>
 
     <label>Payment gateway</label>
     <select id="ed-gateway">
@@ -1286,7 +1341,7 @@
         <input id="eex-amount" type="number" min="0" step="0.01" oninput="updateEditExpensePreview()">
       </div>
     </div>
-    <div id="editExpenseConvertedPreview" style="font-size:11.5px;color:#8f897d;margin-top:-6px;"></div>
+    <div id="editExpenseConvertedPreview" style="font-size:11.5px;color:var(--c-muted2);margin-top:-6px;"></div>
     <label>Paid from (payment gateway)</label>
     <select id="eex-gateway">
               <option value="">— Not specified —</option>
@@ -1305,7 +1360,7 @@
     <textarea id="eex-notes" placeholder="Any extra detail (optional)"></textarea>
     <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;font-weight:400;">
           <input id="eex-personal" type="checkbox" style="width:auto;margin:0;">
-          <span>Personal — statement only <span style="color:#8f897d;font-size:11.5px;">(shows in the account statement, not counted as a Greyroom expense)</span></span>
+          <span>Personal — statement only <span style="color:var(--c-muted2);font-size:11.5px;">(shows in the account statement, not counted as a Greyroom expense)</span></span>
         </label>
 
     <div class="modal-actions">
@@ -1358,6 +1413,108 @@ function toggleManagerMode(){
   try{ localStorage.setItem(MODE_KEY, managerDark ? 'dark' : 'light'); }catch(e){}
   applyManagerMode();
 }
+// ---------------- Admin colour themes ----------------
+const ADMIN_THEME_KEY = 'greyroom-admin-theme';
+const ADMIN_THEMES = [
+  { id:'classic',  name:'Classic',           bg:'#1B1F23', accent:'#C9A46E' },
+  { id:'midnight', name:'Midnight Blue',     bg:'#111827', accent:'#6C9CF0' },
+  { id:'forest',   name:'Forest + Gold',     bg:'#121A15', accent:'#D4AD4E' },
+  { id:'plum',     name:'Plum',              bg:'#1C1422', accent:'#D884B5' },
+  { id:'teal',     name:'Charcoal + Teal',   bg:'#141A1C', accent:'#35B9A9' },
+  { id:'espresso', name:'Espresso',          bg:'#1B1613', accent:'#D9935C' },
+  { id:'graphite', name:'Graphite',          bg:'#17181B', accent:'#E4E1DA' },
+  { id:'black',    name:'Pure Black',        bg:'#000000', accent:'#C9A46E' },
+  { id:'paper',    name:'Paper (light)',     bg:'#F6F4EF', accent:'#8A6A35' },
+  { id:'ice',      name:'Ice (light)',       bg:'#F3F6FA', accent:'#1F5FBF' },
+  { id:'rose',     name:'Rose (light)',      bg:'#FAF4F5', accent:'#A8355A' },
+  { id:'slate',    name:'Slate (light)',     bg:'#EEF1F4', accent:'#334155' }
+];
+const THEME_VARS = ['--ink','--ink-soft','--ink-softer','--parchment','--brass','--brass-bright','--green','--red','--line','--c-muted','--c-muted2','--c-faint','--c-label','--c-second','--c-cell','--c-dim','--c-zero','--c-drop','--on-green','--hover','--tint','--bulk-bg','--overlay','--shadow'];
+function _rgb(h){ h = String(h).replace('#',''); if(h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function _hex(c){ return '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join(''); }
+function _mix(a, b, t){ const x = _rgb(a), y = _rgb(b); return _hex(x.map((v, i) => v + (y[i] - v) * t)); }
+function _lum(h){ return _rgb(h).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0); }
+function _contrast(a, b){ const x = _lum(a), y = _lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+// Moves a colour towards white (dark theme) or black (light theme) until it reads well on every surface given.
+function _readable(c, surfaces, dark, min){
+  const end = dark ? '#ffffff' : '#000000';
+  for(let t = 0; t <= 1.0001; t += 0.04){ const x = _mix(c, end, t); if(surfaces.every(s => _contrast(x, s) >= min)) return x; }
+  return end;
+}
+// Two colours in, a complete readable palette out.
+function buildThemeVars(bg, accent){
+  const dark = _contrast('#ffffff', bg) >= _contrast('#000000', bg); // light text only where it reads better
+  let fg = dark ? _mix('#F3F0EA', accent, 0.06) : _mix('#1E2024', accent, 0.08);
+  fg = _readable(fg, [bg], dark, 7);
+  const ink = bg, soft = _mix(bg, fg, dark ? 0.06 : 0.035), softer = _mix(bg, fg, dark ? 0.11 : 0.08);
+  const panels = [ink, soft, softer];
+  const surf = dark ? _readable(accent, [ink], true, 5) : _readable(accent, [ink], false, 4.6);
+  let brass = accent;
+  if(_contrast(brass, ink) < 4.6) brass = surf;
+  const bright = _readable(dark ? _mix(brass, '#ffffff', 0.15) : _mix(brass, '#000000', 0.12), panels.concat([ink]), dark, 4.6);
+  const grey = (t, min) => { let x = _mix(fg, bg, t); while(panels.some(s => _contrast(x, s) < min) && t > 0){ t -= 0.03; x = _mix(fg, bg, Math.max(t, 0)); } return x; };
+  const fgRgb = _rgb(fg).join(','), acRgb = _rgb(brass).join(',');
+  const green = _readable(dark ? '#7DBB82' : '#2F6E3A', panels, dark, 4.5), red = _readable(dark ? '#EB7F6F' : '#B0352A', panels, dark, 4.5);
+  return { dark, vars: {
+    '--ink': ink, '--ink-soft': soft, '--ink-softer': softer, '--parchment': fg,
+    '--brass': brass, '--brass-bright': bright, '--green': green, '--red': red,
+    '--line': `rgba(${fgRgb},${dark ? 0.14 : 0.16})`,
+    '--c-muted': grey(0.40, 4.6), '--c-muted2': grey(0.44, 4.5), '--c-faint': grey(0.48, 4.5), '--c-label': grey(0.34, 4.6),
+    '--c-second': grey(0.18, 6), '--c-cell': grey(0.12, 7), '--c-dim': grey(0.5, 4.5), '--c-zero': grey(0.5, 4.5), '--c-drop': red,
+    '--on-green': _contrast('#ffffff', green) >= _contrast(ink, green) ? '#ffffff' : ink,
+    '--hover': `rgba(${acRgb},${dark ? 0.06 : 0.07})`, '--tint': `rgba(${acRgb},${dark ? 0.12 : 0.1})`, '--bulk-bg': dark ? `rgba(${fgRgb},0.04)` : ink,
+    '--overlay': dark ? 'rgba(0,0,0,0.65)' : `rgba(${_rgb(_mix(fg, '#000000', 0.3)).join(',')},0.42)`, '--shadow': dark ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.16)'
+  }};
+}
+function adminThemeSaved(){ try{ return JSON.parse(localStorage.getItem(ADMIN_THEME_KEY) || 'null'); }catch(e){ return null; } }
+function clearAdminTheme(){
+  THEME_VARS.forEach(v => document.body.style.removeProperty(v));
+  document.body.style.removeProperty('color-scheme');
+  document.body.classList.remove('admin-theme');
+}
+// Only admins get themes; everyone else (and the sign-in screen) keeps their own look.
+function applyAdminTheme(){
+  clearAdminTheme();
+  if(!session || session.role !== 'admin') return;
+  const t = adminThemeSaved();
+  if(!t || t.id === 'classic' || !t.bg || !t.accent) return;
+  const { dark, vars } = buildThemeVars(t.bg, t.accent);
+  Object.entries(vars).forEach(([k, v]) => document.body.style.setProperty(k, v));
+  document.body.style.setProperty('color-scheme', dark ? 'dark' : 'light');
+  document.body.classList.add('admin-theme');
+}
+function chooseAdminTheme(id){
+  const t = ADMIN_THEMES.find(x => x.id === id); if(!t) return;
+  try{ localStorage.setItem(ADMIN_THEME_KEY, JSON.stringify({ id:t.id, bg:t.bg, accent:t.accent })); }catch(e){}
+  applyAdminTheme(); renderThemeGrid();
+}
+function applyCustomTheme(){
+  const bg = document.getElementById('themeBg').value, accent = document.getElementById('themeAccent').value;
+  try{ localStorage.setItem(ADMIN_THEME_KEY, JSON.stringify({ id:'custom', bg, accent })); }catch(e){}
+  applyAdminTheme(); renderThemeGrid();
+  showToast('Custom theme applied');
+}
+function renderThemeGrid(){
+  const cur = adminThemeSaved() || { id:'classic' };
+  document.getElementById('themeGrid').innerHTML = ADMIN_THEMES.map(t => {
+    const v = buildThemeVars(t.bg, t.accent).vars;
+    return `<button type="button" class="theme-opt${cur.id === t.id ? ' on' : ''}" onclick="event.stopPropagation(); chooseAdminTheme('${t.id}')" aria-pressed="${cur.id === t.id}">
+      <span class="theme-sw"><i style="background:${t.id === 'classic' ? '#1B1F23' : v['--ink']}"></i><i style="background:${t.id === 'classic' ? '#2A2F35' : v['--ink-soft']}"></i><i style="background:${t.id === 'classic' ? '#B08D57' : v['--brass']}"></i></span>
+      <span>${cur.id === t.id ? '✓ ' : ''}${escapeHtml(t.name)}</span></button>`;
+  }).join('');
+  if(cur.bg){ document.getElementById('themeBg').value = cur.bg; document.getElementById('themeAccent').value = cur.accent; }
+}
+function toggleThemePicker(){
+  const pop = document.getElementById('themePop');
+  const open = pop.style.display === 'none';
+  if(open){ closeNotifPanel(); renderThemeGrid(); }
+  pop.style.display = open ? 'block' : 'none';
+  document.getElementById('themeBtn').setAttribute('aria-expanded', String(open));
+}
+function closeThemePicker(){ const p = document.getElementById('themePop'); if(p){ p.style.display = 'none'; document.getElementById('themeBtn').setAttribute('aria-expanded', 'false'); } }
+document.addEventListener('click', ev => { const w = document.getElementById('themeWrap'); if(w && !w.contains(ev.target)) closeThemePicker(); });
+document.addEventListener('keydown', ev => { if(ev.key === 'Escape') closeThemePicker(); });
+
 function setPanelTheme(manager){
   applyManagerMode();
   document.body.classList.toggle('theme-manager', manager);
@@ -1523,6 +1680,7 @@ function markAllNotifsRead(){
 function toggleNotifPanel(){
   const pop = document.getElementById('notifPop');
   if(pop.style.display === 'none'){
+    closeThemePicker();
     pop.style.display = 'block';
     document.getElementById('notifBell').setAttribute('aria-expanded', 'true');
     notifShown = 60; renderNotifications();
@@ -2200,9 +2358,12 @@ async function doLogout(){
   await logActivity('signed out');
   hideWelcome();
   closeNotifPanel();
+  closeThemePicker();
   clearTimeout(_notifReadTimer);
   if(session && canSeeNotifs()) storageSet(notifPersonKey(), JSON.stringify(notifRead));
   session = null;
+  clearAdminTheme();
+  document.body.classList.remove('role-admin');
   document.title = document.title.replace(/^\(\d+\+?\) /, '');
   document.getElementById('notifBadge').textContent = '';
   document.getElementById('appScreen').style.display = 'none';
@@ -2234,6 +2395,9 @@ function applyRoleUI(){
 
   const manager = isManager();
   document.body.classList.toggle('role-manager', manager);
+  document.body.classList.toggle('role-admin', session.role === 'admin');
+  closeThemePicker();
+  applyAdminTheme();
   setPanelTheme(manager);
   document.getElementById('finTabBtn').textContent = manager ? 'Expenses' : 'Financials';
   try{ if(manager) localStorage.setItem(PANEL_KEY, 'manager'); else localStorage.removeItem(PANEL_KEY); }catch(e){}
@@ -3341,9 +3505,9 @@ async function confirmAllFromPaste(){
   if(isViewer){ showToast('View-only access'); return; }
   const statusEl = document.getElementById('quickPasteStatus');
   const raw = document.getElementById('quickPaste').value;
-  if(!raw.trim()){ statusEl.style.color = '#8f897d'; statusEl.textContent = 'Paste the booking messages first.'; return; }
+  if(!raw.trim()){ statusEl.style.color = 'var(--c-muted2)'; statusEl.textContent = 'Paste the booking messages first.'; return; }
 
-  statusEl.style.color = '#8f897d';
+  statusEl.style.color = 'var(--c-muted2)';
   statusEl.textContent = 'Reading…';
 
   const blocks = splitBookingBlocks(raw);
@@ -3418,7 +3582,7 @@ async function confirmAllFromPaste(){
   if(otherKeys.length > 0){
     parts.push(`${otherKeys.map(k => `${otherMonths[k]} for ${k}`).join(', ')} — switch to that month tab and paste again`);
   }
-  statusEl.style.color = toAdd.length > 0 ? 'var(--green)' : '#8f897d';
+  statusEl.style.color = toAdd.length > 0 ? 'var(--green)' : 'var(--c-muted2)';
   statusEl.textContent = `Read ${parsed.length} booking(s). ` + parts.join('. ') + '.';
 
   if(toAdd.length > 0){
@@ -3538,7 +3702,7 @@ async function handleWhatsAppImport(event){
   const file = event.target.files[0];
   if(!file) return;
   const statusEl = document.getElementById('waImportStatus');
-  statusEl.style.color = '#8f897d';
+  statusEl.style.color = 'var(--c-muted2)';
   statusEl.textContent = 'Reading chat export…';
 
   try{
@@ -3604,7 +3768,7 @@ async function handleWhatsAppImport(event){
     if(otherKeys.length > 0){
       parts.push(`${otherKeys.map(k => `${otherMonths[k]} for ${k}`).join(', ')} — switch to that month tab and import again to bring those in`);
     }
-    statusEl.style.color = toAdd.length > 0 ? 'var(--green)' : '#8f897d';
+    statusEl.style.color = toAdd.length > 0 ? 'var(--green)' : 'var(--c-muted2)';
     statusEl.textContent = `Found ${found.length} booking message(s). ` + parts.join('. ') + '.';
     if(toAdd.length > 0){
       showToast(`${toAdd.length} bookings added for review`);
@@ -3917,7 +4081,7 @@ function renderConfirmed(){
       + `Total BDT ${Math.round(shownTotalBdt).toLocaleString('en-IN')}`;
     if(missingAmount > 0) txt += ` · ${missingAmount} with no amount yet`;
     summaryEl.textContent = txt;
-    summaryEl.style.color = bits.length ? 'var(--brass-bright)' : '#8f897d';
+    summaryEl.style.color = bits.length ? 'var(--brass-bright)' : 'var(--c-muted2)';
   }
 
   const footEl = document.getElementById('confirmedFoot');
@@ -4398,7 +4562,7 @@ function renderExpenseLog(){
       <td>${isViewer ? escapeHtml(e.category || '') : `<select class="cat-inline" style="margin:0;padding:4px 6px;font-size:12px;min-width:120px;" onchange="setExpenseCategory('${e.id}', this.value)">${(EXPENSE_CATEGORIES.includes(e.category) ? EXPENSE_CATEGORIES : [e.category, ...EXPENSE_CATEGORIES]).map(c => `<option${c === e.category ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select>`}</td>
       <td>${fmtBdtEquivalent(e.amount, e.currency)}</td>
       <td>${escapeHtml(e.property || 'Unspecified')}</td>
-      <td>${e.gateway ? escapeHtml(e.gateway) : '<span style="color:#7a756a;">—</span>'}</td>
+      <td>${e.gateway ? escapeHtml(e.gateway) : '<span style="color:var(--c-faint);">—</span>'}</td>
       <td style="white-space:nowrap;">${actions}</td>
     </tr>`;
   }).join('');
@@ -4767,7 +4931,7 @@ function renderWeeklyReportDetail(cur, fmt, num){
   document.getElementById('wrPropBody').innerHTML = props.length ? props.map(p => `
     <tr><td>${escapeHtml(p.property)}</td><td>${p.bookings}</td><td>${num(p.sales)}</td><td>${num(p.expense)}</td>
     <td style="color:${p.net < 0 ? 'var(--red)' : 'inherit'};">${num(p.net)}</td></tr>`).join('')
-    : '<tr><td colspan="5" style="color:#7a756a;">No bookings or expenses this week.</td></tr>';
+    : '<tr><td colspan="5" style="color:var(--c-faint);">No bookings or expenses this week.</td></tr>';
   document.getElementById('wrPropFoot').innerHTML = `<tr><td>Total</td><td>${cur.bookings}</td><td>${num(cur.sales)}</td><td>${num(cur.expense)}</td><td>${num(cur.net)}</td></tr>`;
 
   document.getElementById('wrCatList').innerHTML = categoryBreakdownTableHtml(cur.items);
@@ -5117,9 +5281,9 @@ function renderShareEditor(){
   box.innerHTML = d.length ? d.map((x, i) => `<div style="display:flex;gap:8px;margin-bottom:6px;align-items:center;">
       <input ${ro ? 'disabled' : ''} style="margin:0;flex:2;" placeholder="Name" value="${escapeHtml(x.name || '')}" oninput="_mrShareDraft[${i}].name=this.value">
       <input ${ro ? 'disabled' : ''} style="margin:0;flex:1;max-width:110px;" type="number" step="0.01" placeholder="%" value="${x.pct ?? ''}" oninput="_mrShareDraft[${i}].pct=parseFloat(this.value)||0">
-      <span style="color:#8f897d;">%</span>
+      <span style="color:var(--c-muted2);">%</span>
       ${ro ? '' : `<button class="btn-ghost" style="margin:0;padding:5px 10px;" onclick="_mrShareDraft.splice(${i},1);renderShareEditor()">Remove</button>`}
-    </div>`).join('') : '<div style="font-size:12px;color:#8f897d;">No one added yet.</div>';
+    </div>`).join('') : '<div style="font-size:12px;color:var(--c-muted2);">No one added yet.</div>';
 }
 function mrAddShare(){ if(!window._mrShareDraft) window._mrShareDraft = []; _mrShareDraft.push({ name: '', pct: 0 }); renderShareEditor(); }
 async function mrSaveShares(){
@@ -5402,7 +5566,7 @@ function renderRatioTable(){
   const targetEl = document.getElementById('expenseRatioTarget');
   const target = targetEl ? (parseFloat(targetEl.value) || 45) : 45;
   const rows = computePropertySummary();
-  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="4" style="color:#7a756a;">No data yet.</td></tr>'; const f = document.getElementById('statRatioFoot'); if(f) f.innerHTML = ''; return; }
+  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="4" style="color:var(--c-faint);">No data yet.</td></tr>'; const f = document.getElementById('statRatioFoot'); if(f) f.innerHTML = ''; return; }
   body.innerHTML = rows.map(r => {
     const ratio = r.sales > 0 ? (r.expense / r.sales * 100) : 0;
     const isGood = ratio <= target;
@@ -5534,7 +5698,7 @@ function buildLineChartSvg(labels, seriesList){
   const legend = seriesList.map(s => `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:16px;"><span style="width:9px;height:9px;border-radius:2px;background:${s.color};display:inline-block;"></span>${escapeHtml(s.name)}</span>`).join('');
 
   return `
-    <div style="font-size:11.5px;color:#9a958a;margin-bottom:8px;">${legend}</div>
+    <div style="font-size:11.5px;color:var(--c-muted);margin-bottom:8px;">${legend}</div>
     <svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block;">
       ${gridLines}
       ${paths}
@@ -5603,7 +5767,7 @@ function renderTopExpenseItems(){
   const body = document.getElementById('topExpenseItemsBody');
   if(!body) return;
   const rows = computeExpenseBreakdown().filter(r => normalizeExpenseCategory(r.category, r.item) !== 'Salary').sort((a,b) => b.total - a.total).slice(0, 10);   // salary left out
-  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="5" style="color:#7a756a;">No expenses logged yet.</td></tr>'; return; }
+  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="5" style="color:var(--c-faint);">No expenses logged yet.</td></tr>'; return; }
   body.innerHTML = rows.map((r,i) => `
     <tr>
       <td><span class="rank-num">${i+1}</span></td>
@@ -5634,7 +5798,7 @@ function renderRevenueRanking(){
   const body = document.getElementById('revenueRankBody');
   if(!body) return;
   const rows = computePropertySummary().slice().sort((a,b) => b.revenue - a.revenue);
-  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="5" style="color:#7a756a;">No data yet.</td></tr>'; return; }
+  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="5" style="color:var(--c-faint);">No data yet.</td></tr>'; return; }
   body.innerHTML = rows.map((r,i) => {
     const margin = r.sales > 0 ? (r.revenue / r.sales * 100) : 0;
     return `<tr>
@@ -5833,18 +5997,18 @@ function renderStatement(){
     { label: 'Closing balance', value: fmt(st.closing), sub: `${gateway} · ${periodLabel}`, color: balColor(st.closing) }
   ].map(k => `<div class="kpi-card"><div class="kpi-label">${k.label}</div><div class="kpi-value"${k.color ? ` style="color:${k.color};"` : ''}>BDT ${k.value}</div><div class="kpi-sub">${escapeHtml(k.sub)}</div></div>`).join('');
 
-  let html = `<tr style="color:#9a958a;"><td>—</td><td><i>Opening balance</i>${st.openingRemarks ? `<div style="font-size:10.5px;color:#7a756a;">${escapeHtml(st.openingRemarks)}</div>` : ''}</td><td></td><td></td><td></td><td style="text-align:right;color:${balColor(st.opening)};">${fmt(st.opening)}</td></tr>`;
+  let html = `<tr style="color:var(--c-muted);"><td>—</td><td><i>Opening balance</i>${st.openingRemarks ? `<div style="font-size:10.5px;color:var(--c-faint);">${escapeHtml(st.openingRemarks)}</div>` : ''}</td><td></td><td></td><td></td><td style="text-align:right;color:${balColor(st.opening)};">${fmt(st.opening)}</td></tr>`;
   if(st.beforeStart && period === 'month'){
-    html += `<tr><td colspan="6" style="color:#7a756a;">Statements start from ${STATEMENT_START_MONTH} — earlier months aren't included because their figures aren't reliable. Pick ${STATEMENT_START_MONTH} or a later month.</td></tr>`;
+    html += `<tr><td colspan="6" style="color:var(--c-faint);">Statements start from ${STATEMENT_START_MONTH} — earlier months aren't included because their figures aren't reliable. Pick ${STATEMENT_START_MONTH} or a later month.</td></tr>`;
   } else if(!st.rows.length){
-    html += `<tr><td colspan="6" style="color:#7a756a;">No transactions for ${escapeHtml(gateway)} in ${escapeHtml(periodLabel)}.</td></tr>`;
+    html += `<tr><td colspan="6" style="color:var(--c-faint);">No transactions for ${escapeHtml(gateway)} in ${escapeHtml(periodLabel)}.</td></tr>`;
   } else {
     html += st.rows.map(r => `<tr>
-      <td style="white-space:nowrap;">${r.date ? fmtDate(r.date) : '—'}${period === 'all' ? `<div style="font-size:10.5px;color:#7a756a;">${escapeHtml(r.month || '')}</div>` : ''}</td>
-      <td>${escapeHtml(r.particulars)}${st.multi ? `<div style="font-size:10.5px;color:#7a756a;">via ${escapeHtml(r.via || '')}</div>` : ''}</td>
+      <td style="white-space:nowrap;">${r.date ? fmtDate(r.date) : '—'}${period === 'all' ? `<div style="font-size:10.5px;color:var(--c-faint);">${escapeHtml(r.month || '')}</div>` : ''}</td>
+      <td>${escapeHtml(r.particulars)}${st.multi ? `<div style="font-size:10.5px;color:var(--c-faint);">via ${escapeHtml(r.via || '')}</div>` : ''}</td>
       <td>${escapeHtml(r.property)}</td>
-      <td style="text-align:right;color:${r.debit ? 'var(--red)' : '#7a756a'};">${r.debit ? fmt(r.debit) : '—'}</td>
-      <td style="text-align:right;color:${r.credit ? 'var(--green)' : '#7a756a'};">${r.credit ? fmt(r.credit) : '—'}</td>
+      <td style="text-align:right;color:${r.debit ? 'var(--red)' : 'var(--c-faint)'};">${r.debit ? fmt(r.debit) : '—'}</td>
+      <td style="text-align:right;color:${r.credit ? 'var(--green)' : 'var(--c-faint)'};">${r.credit ? fmt(r.credit) : '—'}</td>
       <td style="text-align:right;font-weight:600;color:${balColor(r.balance)};">${fmt(r.balance)}</td>
     </tr>`).join('');
   }
@@ -5916,7 +6080,7 @@ function renderHandoverReport(){
   const body = document.getElementById('handoverReportBody');
   if(!body) return;
   const rows = computeHandoverSummary();
-  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="2" style="color:#7a756a;">No handover recorded yet.</td></tr>'; return; }
+  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="2" style="color:var(--c-faint);">No handover recorded yet.</td></tr>'; return; }
   const grandTotal = rows.reduce((s,r) => s+r.total, 0);
   body.innerHTML = rows.map(r => `
     <tr><td>${escapeHtml(r.property)}</td><td>BDT ${Math.round(r.total).toLocaleString('en-IN')}</td></tr>
@@ -5982,13 +6146,13 @@ function renderCategoryPL(){
   const inv = expenses.filter(e => e.month === currentMonth && isInvestment(e) && !e.statementOnly)
     .reduce((a, e) => a + toBdtNumber(e.amount, e.currency), 0);
   el.innerHTML = categoryBreakdownTableHtml(bizExpenses().filter(e => e.month === currentMonth)) +
-    (inv ? `<div style="font-size:12.5px;color:#9a958a;margin-top:10px;">Investment this month: <b style="color:var(--brass-bright);">BDT ${Math.round(inv).toLocaleString('en-IN')}</b> — not counted as expense; deducted only in the Statement of the account it was paid from.</div>` : '');
+    (inv ? `<div style="font-size:12.5px;color:var(--c-muted);margin-top:10px;">Investment this month: <b style="color:var(--brass-bright);">BDT ${Math.round(inv).toLocaleString('en-IN')}</b> — not counted as expense; deducted only in the Statement of the account it was paid from.</div>` : '');
 }
 function renderExpenseBreakdown(){
   const body = document.getElementById('expenseBreakdownBody');
   if(!body) return;
   const rows = computeExpenseBreakdown();
-  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="4" style="color:#7a756a;">No expenses logged yet.</td></tr>'; return; }
+  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="4" style="color:var(--c-faint);">No expenses logged yet.</td></tr>'; return; }
   let lastProperty = null;
   let html = '';
   rows.forEach(r => {
@@ -6016,7 +6180,7 @@ function renderPropertyReport(){
   const body = document.getElementById('propertyReportBody');
   if(!body) return;
   const rows = computePropertySummary();
-  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="4" style="color:#7a756a;">No data yet.</td></tr>'; return; }
+  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="4" style="color:var(--c-faint);">No data yet.</td></tr>'; return; }
 
   let totalSales = 0, totalExpense = 0;
   let html = rows.map(r => {
@@ -6637,7 +6801,7 @@ async function rebuildAllMonthSheets(){
     statusEl.textContent = 'Not available in the demo build.';
     return;
   }
-  statusEl.style.color = '#8f897d';
+  statusEl.style.color = 'var(--c-muted2)';
   statusEl.textContent = 'Rebuilding…';
   let done = 0, failed = 0;
   for(const m of months){
