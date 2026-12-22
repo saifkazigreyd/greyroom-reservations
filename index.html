@@ -720,6 +720,18 @@
         </div>
 
         <div class="panel">
+          <h2>Expense by property — <span id="expPropMonth">—</span></h2>
+          <div style="font-size:12.5px;color:#9a958a;margin-bottom:12px;">Click a property to show only its entries in the expense log below.</div>
+          <div class="table-wrap">
+            <table class="db-table" id="expPropTable">
+              <thead><tr><th>Property</th><th class="num">Entries</th><th class="num">Expense (BDT)</th><th class="num">Statement only (BDT)</th></tr></thead>
+              <tbody id="expPropBody"></tbody>
+              <tfoot id="expPropFoot"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel" id="expenseLogPanel">
           <h2>Expense log</h2>
           <label>Filter by property</label>
           <select id="expenseLogFilter" onchange="renderExpenseLog()">
@@ -3793,10 +3805,10 @@ async function addExpense(){
   logActivity(`logged an expense of ${fmtReceived(amount, currency)} for ${property} (${category})${gateway ? ' paid from ' + gateway : ''}`);
 }
 async function removeExpense(id){
-  if(managerBlocked()) return;
   const idx = expenses.findIndex(e => e.id === id);
   if(idx === -1) return;
   const entry = expenses[idx];
+  if(isManager() && !confirm(`Remove "${entry.item || entry.category}" (BDT ${Math.round(toBdtNumber(entry.amount, entry.currency)).toLocaleString('en-IN')}, ${entry.property || 'Unspecified'})?`)) return;
   expenses.splice(idx,1);
   await saveExpenses();
   renderExpenseLog();
@@ -4130,8 +4142,38 @@ function computeExpenseLogRows(){
   });
 }
 
+// Totals per property for the month, same entries as the expense log. Clicking a row filters the log.
+function renderExpenseByProperty(){
+  const body = document.getElementById('expPropBody'); if(!body) return;
+  document.getElementById('expPropMonth').textContent = currentMonth || '';
+  const filterEl = document.getElementById('expenseLogFilter');
+  const active = filterEl ? filterEl.value : '__all__';
+  const by = {};
+  expenses.filter(e => e.month === currentMonth).forEach(e => {
+    const k = e.property || 'Unspecified';
+    const o = by[k] || (by[k] = {n:0, exp:0, own:0});
+    const v = toBdtNumber(e.amount, e.currency);
+    o.n++; if(isStatementOnly(e)) o.own += v; else o.exp += v;
+  });
+  const rows = Object.entries(by).sort((a, b) => b[1].exp - a[1].exp);
+  const f = n => Math.round(n).toLocaleString('en-IN');
+  const foot = document.getElementById('expPropFoot');
+  if(!rows.length){ body.innerHTML = '<tr><td colspan="4" class="empty">No expenses logged this month yet.</td></tr>'; foot.innerHTML = ''; return; }
+  body.innerHTML = rows.map(([k, o]) => `<tr style="cursor:pointer;${k === active ? 'background:rgba(201,164,110,0.14);' : ''}" onclick="filterExpenseLogTo(${escapeHtml(JSON.stringify(k))})" title="Show only ${escapeHtml(k)} in the expense log">
+      <td>${k === active ? '▸ ' : ''}${escapeHtml(k)}</td><td class="num">${o.n}</td><td class="num">${f(o.exp)}</td><td class="num">${o.own ? f(o.own) : '—'}</td></tr>`).join('');
+  const t = rows.reduce((a, [, o]) => ({n:a.n + o.n, exp:a.exp + o.exp, own:a.own + o.own}), {n:0, exp:0, own:0});
+  foot.innerHTML = `<tr style="font-weight:600;cursor:pointer;" onclick="filterExpenseLogTo('__all__')" title="Show every property"><td>Total</td><td class="num">${t.n}</td><td class="num">${f(t.exp)}</td><td class="num">${t.own ? f(t.own) : '—'}</td></tr>`;
+}
+function filterExpenseLogTo(prop){
+  const el = document.getElementById('expenseLogFilter'); if(!el) return;
+  el.value = (el.value === prop) ? '__all__' : prop;
+  renderExpenseLog();
+  if(el.value !== '__all__') document.getElementById('expenseLogPanel').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
 function renderExpenseLog(){
   populateExpenseLogFilter();
+  renderExpenseByProperty();
   const body = document.getElementById('expenseBody');
   const emptyEl = document.getElementById('expenseEmpty');
   if(!body) return;
@@ -4145,7 +4187,7 @@ function renderExpenseLog(){
   body.innerHTML = rows.map(e => {
     const actions = isViewer ? '' : `
       <button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="openEditExpense('${e.id}')">Edit</button>
-      <button class="btn-ghost no-manager" style="margin:0;padding:5px 10px;font-size:11px;" onclick="removeExpense('${e.id}')">Remove</button>`;
+      <button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="removeExpense('${e.id}')">Remove</button>`;
     const personal = isStatementOnly(e);
     return `<tr${personal ? ' style="opacity:.6;" title="Personal — shows in the account statement only, not counted as a Greyroom expense"' : ''}>
       <td>${e.date ? fmtDate(e.date) : '—'}</td>
