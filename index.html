@@ -3956,7 +3956,7 @@ function renderPending(){
       <div class="card-actions">
         <button class="accept-btn" onclick="acceptBooking('${p.id}')">Accept → Confirm</button>
         <button class="btn-ghost" style="margin:0;flex:0 0 auto;padding:8px 12px;" onclick="openEditBooking('${p.id}','pending')">Edit</button>
-        <button class="reject-btn no-manager" onclick="rejectBooking('${p.id}')">Reject</button>
+        <button class="reject-btn" onclick="rejectBooking('${p.id}')">${isManager() ? 'Remove' : 'Reject'}</button>
       </div>`}
     </div>
   `).join('');
@@ -3975,15 +3975,15 @@ async function acceptBooking(id){
   logActivity(`accepted the booking for ${entry.guest} (${entry.property})`);
 }
 async function rejectBooking(id){
-  if(managerBlocked()) return;
   const idx = pending.findIndex(p => p.id === id);
   if(idx === -1) return;
   const entry = pending[idx];
+  if(isManager() && !confirm(`Remove ${entry.guest || 'this'}'s pending booking (${entry.property})?`)) return;
   pending.splice(idx,1);
   await savePending();
   renderPending(); updateStats();
-  showToast('Booking rejected');
-  logActivity(`rejected the booking for ${entry.guest} (${entry.property})`);
+  showToast(isManager() ? 'Pending booking removed' : 'Booking rejected');
+  logActivity(`${isManager() ? 'removed the pending' : 'rejected the'} booking for ${entry.guest} (${entry.property})`);
 }
 // Confirmed bookings should always read in calendar order (1st of the month first),
 // no matter what order they were accepted in. Rows with no check-in date yet sink
