@@ -194,6 +194,20 @@
     font-size:12.5px;cursor:pointer;
   }
   .tab-btn.active{background:var(--brass);border-color:var(--brass);color:var(--ink);font-weight:600;}
+  .notif-badge{display:inline-block;min-width:18px;padding:1px 6px;margin-left:6px;border-radius:10px;background:var(--red);color:#fff;font-size:10.5px;font-weight:700;line-height:16px;text-align:center;vertical-align:1px;}
+  .notif-badge:empty{display:none;}
+  .notif-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+  .notif-day{font-size:11px;letter-spacing:0.6px;text-transform:uppercase;color:#9a958a;margin:18px 0 6px;}
+  .notif-item{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:11px 8px;color:inherit;font:inherit;cursor:pointer;border-radius:6px;}
+  .notif-item:hover{background:rgba(201,164,110,0.07);}
+  .notif-item.unread{background:rgba(201,164,110,0.11);}
+  .notif-dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:transparent;}
+  .notif-item.unread .notif-dot{background:var(--brass-bright);}
+  .notif-body{flex:1;min-width:0;font-size:13.5px;line-height:1.45;overflow-wrap:anywhere;}
+  .notif-item:not(.unread) .notif-body{color:#a8a297;}
+  .notif-item.unread .notif-body b{color:var(--brass-bright);}
+  .notif-time{flex:none;font-size:11.5px;color:#8f897d;white-space:nowrap;margin-top:2px;}
+  .notif-who-role{font-size:9.5px;padding:1px 6px;margin:0 4px;border:1px solid var(--line);border-radius:10px;text-transform:uppercase;letter-spacing:0.4px;vertical-align:1px;color:#9a958a;}
   .log-line{font-size:12px;color:#9a958a;padding:6px 0;border-bottom:1px solid var(--line);}
   .log-line b{color:#c9c3b5;}
   .log-time{color:#6b665c;font-size:10.5px;}
@@ -326,6 +340,9 @@
   body.theme-manager #tab-statistics svg text{fill:var(--muted);}
   body.theme-manager #tab-statistics svg line{stroke:var(--line);}
   body.theme-manager .cat-pl tr.zero td{color:var(--muted);}
+  body.theme-manager .notif-item:not(.unread) .notif-body,body.theme-manager :is(.notif-time,.notif-day,.notif-who-role){color:var(--muted);}
+  body.theme-manager .notif-item.unread{background:rgba(169,79,44,0.08);}
+  body.theme-manager.mode-dark .notif-item.unread{background:rgba(230,213,191,0.09);}
   body.theme-manager .mix-label{color:var(--second);}
   body.theme-manager :is(.mix-pct,.bar-legend,.bar-legend span,.threshold-note){color:var(--muted);}
   body.role-manager .no-manager{display:none !important;}
@@ -428,6 +445,7 @@
     <button class="tab-btn no-manager" data-tab="analysis" onclick="switchTab('analysis')">Expense &amp; Revenue Analysis</button>
     <button class="tab-btn no-manager" data-tab="report" onclick="switchTab('report')">Weekly Report</button>
     <button class="tab-btn no-manager" data-tab="monthly" onclick="switchTab('monthly')">Monthly Report</button>
+    <button class="tab-btn" data-tab="notifications" onclick="switchTab('notifications')" id="notifTabBtn" style="display:none;">Notifications<span class="notif-badge" id="notifBadge"></span></button>
     <button class="tab-btn no-manager" data-tab="admin" onclick="switchTab('admin')" id="adminTabBtn" style="display:none;">Manage access</button>
   </div>
 
@@ -1062,6 +1080,20 @@
     <div id="mrPaper" class="mr-paper"></div>
   </div>
 
+  <div id="tab-notifications" style="display:none;">
+    <div class="panel">
+      <h2>Notifications</h2>
+      <div style="font-size:12.5px;color:#9a958a;margin-bottom:14px;">Every booking and expense entry, accept, edit or removal, with who did it. Click one to mark it read.</div>
+      <div class="notif-tools">
+        <button class="month-pill active" id="notifAllBtn" onclick="setNotifFilter(false)">All</button>
+        <button class="month-pill" id="notifUnreadBtn" onclick="setNotifFilter(true)">Unread <span id="notifUnreadCount"></span></button>
+        <span style="flex:1;"></span>
+        <button class="btn-ghost" style="margin:0;padding:7px 12px;" onclick="markAllNotifsRead()">Mark all as read</button>
+      </div>
+      <div id="notifList"></div>
+    </div>
+  </div>
+
   <div id="tab-admin" style="display:none;">
     <div class="grid">
       <div class="panel">
@@ -1272,6 +1304,7 @@
 const DEFAULT_PROPERTIES = ["Executive Lounge","Lofted Oasis","Urban Oasis","Cozy Executive","Juliyet Residence","Shanta Vantage","Aurora Residence","The Urban Neer"];
 
 let accessList = [];   // [{id,name,code,role,addedAt}]
+let notifications = []; // [{id,ts,who,role,text}] — shared by everyone, merged across devices
 let activityLog = [];  // [{id,ts,who,action}]
 let properties = [...DEFAULT_PROPERTIES];
 let pending = [];
@@ -1287,7 +1320,7 @@ let isViewer = false;
 // ---------------- Manager role ----------------
 // Manager can add/edit bookings and expenses and look at the statement and statistics — nothing else.
 // .no-manager elements are hidden by CSS; the functions behind them refuse too.
-const MANAGER_TABS = ['reservations', 'financials', 'statement', 'statistics'];
+const MANAGER_TABS = ['reservations', 'financials', 'statement', 'statistics', 'notifications'];
 const PANEL_KEY = 'greyroom-panel'; // remembers which look the sign-in screen should have on this device
 function isManager(){ return !!session && session.role === 'manager'; }
 function managerBlocked(){
@@ -1419,7 +1452,123 @@ function flushActivityLog(){
   _activityTimer = null;
   storageSet('greyroom:activity-log', JSON.stringify(activityLog));
 }
+// ---------------- Notifications ----------------
+// Changes to the data (bookings, expenses, handovers, properties, months) become notifications.
+// Sign-ins, exports and access management stay in the admin's activity log only.
+const NOTIF_SKIP = /^(signed (in|out)\b|exported |downloaded |created the owner|granted |changed .*'s role|revoked |updated (profit|the report)|migrated )/;
+const NOTIF_MAX = 500;
+const NOTIF_ROLES = ['admin', 'manager'];
+let notifRead = { before: '', ids: [] }; // this person's read state, saved per person so it follows them across devices
+let notifUnreadOnly = false;
+let notifShown = 60;
+let _notifReadTimer = null;
+function canSeeNotifs(){ return !!session && NOTIF_ROLES.includes(session.role); }
+function notifPersonKey(){
+  const me = accessList.find(p => String(p.code).toUpperCase() === String(session.code).toUpperCase());
+  return 'greyroom:notif-read:' + (me && me.id ? me.id : String(session.name).toLowerCase().replace(/\W+/g, '-'));
+}
+function addNotification(action){
+  if(!session || NOTIF_SKIP.test(action)) return;
+  notifications.unshift({ id: 'n' + uid(), ts: new Date().toISOString(), who: session.name, role: session.role, text: action });
+  if(notifications.length > NOTIF_MAX) notifications = notifications.slice(0, NOTIF_MAX);
+  saveListMerged('greyroom:notifications');
+  renderNotifications();
+}
+function sortedNotifs(){ return notifications.filter(n => n && n.ts).sort((a, b) => a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0); }
+function isNotifUnread(n){
+  if(!session || n.who === session.name) return false; // your own actions are never "new" to you
+  return n.ts > (notifRead.before || '') && !notifRead.ids.includes(n.id);
+}
+function unreadNotifCount(){ return canSeeNotifs() ? notifications.filter(isNotifUnread).length : 0; }
+function updateNotifBadge(){
+  const n = unreadNotifCount();
+  const txt = n ? (n > 99 ? '99+' : String(n)) : '';
+  document.getElementById('notifBadge').textContent = txt;
+  const u = document.getElementById('notifUnreadCount'); if(u) u.textContent = n ? `(${n})` : '';
+  document.title = (n ? `(${txt}) ` : '') + document.title.replace(/^\(\d+\+?\) /, '');
+}
+function saveNotifRead(){
+  clearTimeout(_notifReadTimer);
+  _notifReadTimer = setTimeout(() => storageSet(notifPersonKey(), JSON.stringify(notifRead)), 600);
+}
+function markNotifRead(id){
+  const n = notifications.find(x => x.id === id);
+  if(!n || !isNotifUnread(n)) return;
+  notifRead.ids.push(id);
+  saveNotifRead(); renderNotifications();
+}
+function markAllNotifsRead(){
+  const newest = sortedNotifs()[0];
+  notifRead = { before: newest ? newest.ts : new Date().toISOString(), ids: [] };
+  saveNotifRead(); renderNotifications();
+}
+function setNotifFilter(unread){
+  notifUnreadOnly = unread; notifShown = 60;
+  document.getElementById('notifAllBtn').classList.toggle('active', !unread);
+  document.getElementById('notifUnreadBtn').classList.toggle('active', unread);
+  renderNotifications();
+}
+function notifDayLabel(d){
+  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(new Date()) - day(d)) / 86400000);
+  if(diff === 0) return 'Today';
+  if(diff === 1) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', { weekday:'short', day:'2-digit', month:'short', year:'numeric' });
+}
+function notifAgo(d){
+  const m = Math.floor((Date.now() - d.getTime()) / 60000);
+  if(m < 1) return 'just now';
+  if(m < 60) return m + ' min ago';
+  if(m < 24 * 60) return Math.floor(m / 60) + ' h ago';
+  return d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
+}
+function renderNotifications(){
+  updateNotifBadge();
+  const el = document.getElementById('notifList');
+  if(!el || !canSeeNotifs()) return;
+  if(document.getElementById('tab-notifications').style.display === 'none') return;
+  let list = sortedNotifs();
+  if(notifUnreadOnly) list = list.filter(isNotifUnread);
+  if(!list.length){ el.innerHTML = `<div class="empty">${notifUnreadOnly ? 'All caught up — nothing unread.' : 'No notifications yet.'}</div>`; return; }
+  let lastDay = '';
+  el.innerHTML = list.slice(0, notifShown).map(n => {
+    const d = new Date(n.ts), dayLbl = notifDayLabel(d);
+    const head = dayLbl !== lastDay ? `<div class="notif-day">${dayLbl}</div>` : '';
+    lastDay = dayLbl;
+    const unread = isNotifUnread(n);
+    return `${head}<button type="button" class="notif-item${unread ? ' unread' : ''}" onclick="markNotifRead('${jsAttrEscape(n.id)}')" title="${escapeHtml(d.toLocaleString('en-GB'))}">
+      <span class="notif-dot"></span>
+      <span class="notif-body"><b>${escapeHtml(n.who)}</b>${n.role ? `<span class="notif-who-role">${escapeHtml(n.role)}</span>` : ' '}${escapeHtml(n.text)}</span>
+      <span class="notif-time">${notifAgo(d)}</span>
+    </button>`;
+  }).join('') + (list.length > notifShown ? `<button class="btn-ghost" style="margin-top:14px;" onclick="notifShown += 60; renderNotifications();">Show older (${list.length - notifShown} more)</button>` : '');
+}
+// Brings in this person's read state from the sheet (another device may have read some).
+function applyNotifReadFrom(str){
+  if(!str) return false;
+  try{
+    const r = JSON.parse(str);
+    if(!r || typeof r !== 'object') return false;
+    const before = (r.before || '') > (notifRead.before || '') ? r.before : notifRead.before;
+    const ids = Array.from(new Set([...(notifRead.ids || []), ...(r.ids || [])])).filter(id => { const n = notifications.find(x => x.id === id); return !n || n.ts > (before || ''); });
+    const changed = before !== notifRead.before || ids.length !== notifRead.ids.length;
+    notifRead = { before: before || '', ids };
+    return changed;
+  }catch(e){ return false; }
+}
+// First time this person opens notifications: start them with nothing unread, not the whole history.
+async function loadNotifRead(){
+  notifRead = { before: '', ids: [] };
+  if(!canSeeNotifs()) return;
+  const key = notifPersonKey();
+  let str = bulkCache && bulkCache[key];
+  if(str === undefined){ try{ const res = await storageGet(key); str = res && res.value; }catch(e){} }
+  if(str){ applyNotifReadFrom(str); }
+  else { notifRead = { before: new Date().toISOString(), ids: [] }; saveNotifRead(); }
+}
+
 function logActivity(action){
+  addNotification(action);
   activityLog.unshift({ id: uid(), ts: new Date().toISOString(), who: session ? session.name : 'system', action });
   activityLog = activityLog.slice(0, 200);
   clearTimeout(_activityTimer);
@@ -1554,9 +1703,9 @@ function _flushWrites(){
 const MIRROR_PREFIX = 'greyroom-mirror:';
 const OUTBOX_KEY = 'greyroom-outbox';
 const LIVE_SYNC_INTERVAL_MS = 120000;
-const LIST_KEYS = ['greyroom:pending', 'greyroom:confirmed', 'greyroom:expenses', 'greyroom:handovers'];
-const listGet = { 'greyroom:pending': () => pending, 'greyroom:confirmed': () => confirmed, 'greyroom:expenses': () => expenses, 'greyroom:handovers': () => handovers };
-const listSet = { 'greyroom:pending': v => { pending = v; }, 'greyroom:confirmed': v => { confirmed = v; }, 'greyroom:expenses': v => { normalizeExpenseCategories(v); expenses = v; }, 'greyroom:handovers': v => { handovers = v; } };
+const LIST_KEYS = ['greyroom:pending', 'greyroom:confirmed', 'greyroom:expenses', 'greyroom:handovers', 'greyroom:notifications'];
+const listGet = { 'greyroom:notifications': () => notifications, 'greyroom:pending': () => pending, 'greyroom:confirmed': () => confirmed, 'greyroom:expenses': () => expenses, 'greyroom:handovers': () => handovers };
+const listSet = { 'greyroom:notifications': v => { notifications = v; }, 'greyroom:pending': v => { pending = v; }, 'greyroom:confirmed': v => { confirmed = v; }, 'greyroom:expenses': v => { normalizeExpenseCategories(v); expenses = v; }, 'greyroom:handovers': v => { handovers = v; } };
 let lastServerIds = {};   // key -> Set of record ids last seen on the server (lets us tell "deleted elsewhere" from "added here")
 let _pulling = false;
 let _liveSyncTimer = null;
@@ -1729,7 +1878,7 @@ let _rerenderTimer = null;
 function scheduleRerender(){
   clearTimeout(_rerenderTimer);
   _rerenderTimer = setTimeout(() => {
-    try{ renderProperties(); renderMonthBar(); refreshAllTabsForMonth(); if(typeof renderPeople === 'function') renderPeople(); }catch(e){ console.error('Re-render after sync failed', e); }
+    try{ renderNotifications(); renderProperties(); renderMonthBar(); refreshAllTabsForMonth(); if(typeof renderPeople === 'function') renderPeople(); }catch(e){ console.error('Re-render after sync failed', e); }
   }, 50);
 }
 
@@ -1792,6 +1941,10 @@ async function pullFromServer(reason, prefetched){
     const logStr = all['greyroom:activity-log'] || '';
     if(logStr && bulkCache && logStr !== (bulkCache['greyroom:activity-log'] || '')){
       try{ activityLog = JSON.parse(logStr); bulkCache['greyroom:activity-log'] = logStr; if(typeof renderActivityLog === 'function') renderActivityLog(); }catch(e){}
+    }
+    if(session && canSeeNotifs()){
+      const rk = notifPersonKey();
+      if(all[rk] && (!bulkCache || all[rk] !== bulkCache[rk])){ if(bulkCache) bulkCache[rk] = all[rk]; if(applyNotifReadFrom(all[rk])) changed = true; }
     }
     Object.keys(all).forEach(k => mirrorSet(k, all[k]));
 
@@ -2013,7 +2166,11 @@ async function doLogin(){
 async function doLogout(){
   await logActivity('signed out');
   hideWelcome();
+  clearTimeout(_notifReadTimer);
+  if(session && canSeeNotifs()) storageSet(notifPersonKey(), JSON.stringify(notifRead));
   session = null;
+  document.title = document.title.replace(/^\(\d+\+?\) /, '');
+  document.getElementById('notifBadge').textContent = '';
   document.getElementById('appScreen').style.display = 'none';
   document.getElementById('gateScreen').style.display = 'flex';
   document.getElementById('login-code').value = '';
@@ -2026,6 +2183,7 @@ function applyRoleUI(){
   const roleEl = document.getElementById('whoRole');
   roleEl.textContent = session.role;
   document.getElementById('adminTabBtn').style.display = session.role === 'admin' ? 'inline-block' : 'none';
+  document.getElementById('notifTabBtn').style.display = canSeeNotifs() ? 'inline-block' : 'none';
 
   isViewer = session.role === 'viewer';
   document.getElementById('intakeFormContent').style.display = isViewer ? 'none' : 'block';
@@ -2090,6 +2248,9 @@ async function loadData(){
 
   const confRes = await storageGet('greyroom:confirmed');
   confirmed = confRes && confRes.value ? JSON.parse(confRes.value) : [];
+  const notifRes = await storageGet('greyroom:notifications');
+  try{ notifications = notifRes && notifRes.value ? JSON.parse(notifRes.value) : []; }catch(e){ notifications = []; }
+  if(!Array.isArray(notifications)) notifications = [];
 
   const expRes = await storageGet('greyroom:expenses');
   expenses = expRes && expRes.value ? JSON.parse(expRes.value) : [];
@@ -2173,6 +2334,11 @@ async function loadData(){
 
   const logRes = await storageGet('greyroom:activity-log');
   activityLog = logRes && logRes.value ? JSON.parse(logRes.value) : [];
+  if(!notifications.length && activityLog.length && !isViewer){
+    notifications = activityLog.filter(a => a && a.ts && a.action && !NOTIF_SKIP.test(a.action))
+      .map(a => ({ id: 'a' + a.id, ts: a.ts, who: a.who, role: '', text: a.action })).slice(0, NOTIF_MAX);
+    if(notifications.length) saveListMerged('greyroom:notifications');
+  }
 
   renderProperties();
   renderMonthBar();
@@ -2184,6 +2350,8 @@ async function loadData(){
   renderHandoverReport();
   renderPeople();
   renderActivityLog();
+  await loadNotifRead();
+  renderNotifications();
   onCurrencyChange();
   updateExpensePreview();
   updateStats();
@@ -2842,6 +3010,8 @@ async function addMonth(){
 
 function switchTab(tab){
   if(isManager() && !MANAGER_TABS.includes(tab)) return;
+  if(tab === 'notifications' && !canSeeNotifs()) return;
+  document.getElementById('tab-notifications').style.display = tab === 'notifications' ? 'block' : 'none';
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.getElementById('tab-reservations').style.display = tab === 'reservations' ? 'block' : 'none';
   document.getElementById('tab-financials').style.display = tab === 'financials' ? 'block' : 'none';
@@ -2856,6 +3026,7 @@ function switchTab(tab){
   if(tab === 'analysis') renderAnalysisTab();
   if(tab === 'statement') renderStatement();
   if(tab === 'report') renderWeeklyReport();
+  if(tab === 'notifications'){ notifShown = 60; renderNotifications(); }
 }
 
 // ---------------- Properties ----------------
@@ -3815,7 +3986,7 @@ async function removeExpense(id){
   renderRequisitionList();
   renderFinancialReports();
   showToast('Expense removed');
-  logActivity(`removed an expense entry for ${entry.property}`);
+  logActivity(`removed an expense "${entry.item || entry.category}" of BDT ${Math.round(toBdtNumber(entry.amount, entry.currency)).toLocaleString('en-IN')} for ${entry.property || 'Unspecified'}`);
 }
 function parseQtyAndBaseItem(itemText){
   const text = String(itemText || '').trim();
