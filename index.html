@@ -847,6 +847,7 @@
             <table class="db-table">
               <thead><tr><th>Property</th><th>Sales</th><th>Expense</th><th>Ratio</th></tr></thead>
               <tbody id="statRatioBody"></tbody>
+              <tfoot id="statRatioFoot"></tfoot>
             </table>
           </div>
         </div>
@@ -3736,15 +3737,15 @@ function renderConfirmed(){
       <td>${fmtReceived(c.amount, c.currency)}</td>
       <td>${fmtBdtEquivalent(c.amount, c.currency)}</td>
       <td>${escapeHtml(c.gateway || '—')}</td>
-      <td>${isViewer ? '' : `<button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="openEditBooking('${c.id}','confirmed')">Edit</button> <button class="btn-ghost no-manager" style="margin:0;padding:5px 10px;font-size:11px;" onclick="removeConfirmed('${c.id}')">Remove</button>`}</td>
+      <td>${isViewer ? '' : `<button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="openEditBooking('${c.id}','confirmed')">Edit</button> <button class="btn-ghost" style="margin:0;padding:5px 10px;font-size:11px;" onclick="removeConfirmed('${c.id}')">Remove</button>`}</td>
     </tr>
   `).join('');
 }
 async function removeConfirmed(id){
-  if(managerBlocked()) return;
   const idx = confirmed.findIndex(c => c.id === id);
   if(idx === -1) return;
   const entry = confirmed[idx];
+  if(isManager() && !confirm(`Remove ${entry.guest || 'this'} booking (${entry.property}) from the database?`)) return;
   confirmed.splice(idx,1);
   await saveConfirmed();
   renderConfirmed(); updateStats(); renderFinancialReports();
@@ -5156,7 +5157,7 @@ function renderRatioTable(){
   const targetEl = document.getElementById('expenseRatioTarget');
   const target = targetEl ? (parseFloat(targetEl.value) || 45) : 45;
   const rows = computePropertySummary();
-  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="4" style="color:#7a756a;">No data yet.</td></tr>'; return; }
+  if(rows.length === 0){ body.innerHTML = '<tr><td colspan="4" style="color:#7a756a;">No data yet.</td></tr>'; const f = document.getElementById('statRatioFoot'); if(f) f.innerHTML = ''; return; }
   body.innerHTML = rows.map(r => {
     const ratio = r.sales > 0 ? (r.expense / r.sales * 100) : 0;
     const isGood = ratio <= target;
@@ -5167,6 +5168,17 @@ function renderRatioTable(){
       <td><span class="ratio-badge ${isGood?'ratio-good':'ratio-bad'}">${ratio.toFixed(1)}%</span></td>
     </tr>`;
   }).join('');
+  const foot = document.getElementById('statRatioFoot');
+  if(foot){
+    const sales = rows.reduce((a, r) => a + r.sales, 0), expense = rows.reduce((a, r) => a + r.expense, 0);
+    const ratio = sales > 0 ? expense / sales * 100 : 0;
+    foot.innerHTML = `<tr style="font-weight:600;">
+      <td>Total</td>
+      <td>BDT ${Math.round(sales).toLocaleString('en-IN')}</td>
+      <td>BDT ${Math.round(expense).toLocaleString('en-IN')}</td>
+      <td><span class="ratio-badge ${ratio <= target ? 'ratio-good' : 'ratio-bad'}">${ratio.toFixed(1)}%</span></td>
+    </tr>`;
+  }
 }
 
 function renderCollectionMix(){
