@@ -5102,8 +5102,9 @@ function mrHandoverHistory(to){
     if(i !== -1 && (hist.totalSales[i] || hist.totalExpense[i])) return { label, sales: hist.totalSales[i], expense: hist.totalExpense[i], net: hist.totalNet[i] };
     return r.expense ? own : { label, sales: 0, expense: 0, net: null };
   };
-  const m = [4, 3, 2, 1, 0].map(netOf);
-  return m.slice(1).map((x, i) => ({ ...x, prev: m[i].net }));
+  // The first month has nothing before it in the table, so its change stays blank.
+  const m = [3, 2, 1, 0].map(netOf);
+  return m.map((x, i) => ({ ...x, prev: i ? m[i - 1].net : null }));
 }
 
 // Charts for the Profit Share History table: sales / expense / net profit, and each partner's share.
