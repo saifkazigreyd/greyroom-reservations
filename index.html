@@ -5086,7 +5086,7 @@ function computeMonthlyReport(from, to){
   };
 }
 
-// Sales, expense and net profit of the report's month and the three before it (oldest first). Months
+// Sales, expense and net profit of the report's month and the two before it (oldest first). Months
 // tracked in the app use the same calculation as their own monthly report; older months fall back
 // to the imported historical tables. net is null when there is no data for that month.
 function mrHandoverHistory(to){
@@ -5103,7 +5103,8 @@ function mrHandoverHistory(to){
     return r.expense ? own : { label, sales: 0, expense: 0, net: null };
   };
   // The first month has nothing before it in the table, so its change stays blank.
-  const m = [3, 2, 1, 0].map(netOf);
+  const end = to.getFullYear() * 12 + to.getMonth();
+  const m = [2, 1, 0].filter(k => inHistoryWindow(end - k, end)).map(netOf);
   return m.map((x, i) => ({ ...x, prev: i ? m[i - 1].net : null }));
 }
 
@@ -5179,9 +5180,9 @@ function mrBalanceRows(from, to){
   });
 }
 function mrHistorical(to){
-  const h = computeHistoricalSeries();
+  const h = computeHistoricalSeries(true);
   const toOrd = to.getFullYear() * 12 + to.getMonth();
-  const idx = h.months.map((m, i) => ({ m, i, o: monthOrdinal(m) })).filter(x => x.o <= toOrd || x.o >= 100000)
+  const idx = h.months.map((m, i) => ({ m, i, o: monthOrdinal(m) })).filter(x => inHistoryWindow(x.o, toOrd))
     .sort((x, y) => x.o - y.o).filter((x, k, arr) => arr.findIndex(z => z.o === x.o) === k);
   const groups = {};
   Object.entries(h.series).forEach(([p, v]) => {
@@ -5191,7 +5192,7 @@ function mrHistorical(to){
   });
   const props = Object.keys(groups).filter(g => ['sales','expense','revenue'].some(f => groups[g][f].some(v => v)))
     .sort((x, y) => mrOrder(x) - mrOrder(y) || x.localeCompare(y));
-  return { months: idx.map(x => x.m), props, groups };
+  return { months: idx.map(x => historyLabel(x.m)), props, groups };
 }
 
 // Platform mix for the calendar month that holds `to` and the two months before it (oldest first).
@@ -5765,21 +5766,24 @@ function padArray(arr, len){
   return out;
 }
 
-// Historical Analysis (Statistics tab, Monthly Report and exports) shows months from here on.
-// Earlier months stay saved; pass true to get them too.
-const HISTORY_START_MONTH = "September'26";
+// Every table with past months shows the last 3: the selected / report month and the two before it,
+// and nothing earlier than HISTORY_START_MONTH. Older months stay saved; pass true to get them all.
+const HISTORY_START_MONTH = "September'26", HISTORY_MONTHS = 3;
+// Is this month (as year * 12 + month index) inside the window that ends at endOrd?
+function inHistoryWindow(ord, endOrd){ return ord <= endOrd && ord > endOrd - HISTORY_MONTHS && (ord >= monthOrdinal(HISTORY_START_MONTH) || ord === endOrd); }
+function historyLabel(m){ const d = new Date(); return monthOrdinal(m) === d.getFullYear() * 12 + d.getMonth() ? m + ' (running)' : m; }
 function computeHistoricalSeries(includeEarlier){
   const h = computeAllHistoricalSeries();
   if(includeEarlier) return h;
-  const start = monthOrdinal(HISTORY_START_MONTH);
-  const keep = h.months.map((m, i) => i).filter(i => monthOrdinal(h.months[i]) >= start);
+  const end = monthOrdinal(currentMonth), ords = h.months.map(monthOrdinal);
+  const keep = ords.map((o, i) => i).filter(i => inHistoryWindow(ords[i], end) && ords.indexOf(ords[i]) === i).sort((a, b) => ords[a] - ords[b]);
   const cut = a => keep.map(i => a[i]);
   const series = {};
   Object.entries(h.series).forEach(([p, v]) => {
     const t = { sales: cut(v.sales), expense: cut(v.expense), revenue: cut(v.revenue) };
     if([...t.sales, ...t.expense, ...t.revenue].some(x => x)) series[p] = t;
   });
-  return { months: cut(h.months), series, totalSales: cut(h.totalSales), totalExpense: cut(h.totalExpense), totalNet: cut(h.totalNet), properties: Object.keys(series).sort() };
+  return { months: cut(h.months).map(historyLabel), series, totalSales: cut(h.totalSales), totalExpense: cut(h.totalExpense), totalNet: cut(h.totalNet), properties: Object.keys(series).sort() };
 }
 function computeAllHistoricalSeries(){
   const histMonths = historicalAnalysis.months || [];
