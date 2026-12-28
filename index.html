@@ -5086,14 +5086,15 @@ function computeMonthlyReport(from, to){
   };
 }
 
-// Net profit of the three calendar months before the report's first month (oldest first). Months
+// Sales, expense and net profit of the report's month and the three before it (oldest first). Months
 // tracked in the app use the same calculation as their own monthly report; older months fall back
 // to the imported historical tables. net is null when there is no data for that month.
-function mrHandoverHistory(from){
+function mrHandoverHistory(to){
   const hist = computeHistoricalSeries(true);
   const netOf = k => {
-    const s = new Date(from.getFullYear(), from.getMonth() - k, 1), e = new Date(s.getFullYear(), s.getMonth() + 1, 0);
-    const label = WR_MONTHS[s.getMonth()] + "'" + String(s.getFullYear()).slice(2);
+    const s = new Date(to.getFullYear(), to.getMonth() - k, 1), e = new Date(s.getFullYear(), s.getMonth() + 1, 0);
+    const now = new Date(), running = now.getFullYear() === s.getFullYear() && now.getMonth() === s.getMonth();
+    const label = WR_MONTHS[s.getMonth()] + "'" + String(s.getFullYear()).slice(2) + (running ? ' (running)' : '');
     const r = computeMonthlyReport(s, e).tot;
     const own = { label, sales: r.sales, expense: r.expense, net: r.revenue };
     if(r.sales) return own;
@@ -5101,8 +5102,58 @@ function mrHandoverHistory(from){
     if(i !== -1 && (hist.totalSales[i] || hist.totalExpense[i])) return { label, sales: hist.totalSales[i], expense: hist.totalExpense[i], net: hist.totalNet[i] };
     return r.expense ? own : { label, sales: 0, expense: 0, net: null };
   };
-  const m = [4, 3, 2, 1].map(netOf);
+  const m = [4, 3, 2, 1, 0].map(netOf);
   return m.slice(1).map((x, i) => ({ ...x, prev: m[i].net }));
+}
+
+// Charts for the Profit Share History table: sales / expense / net profit, and each partner's share.
+// Plain SVG with fixed colours so the screen, the PDF and the Word picture all look the same.
+const MR_CHART = { w: 980, h: 340 };
+function mrShareChartSvg(hist, shares){
+  const esc = escapeHtml, data = hist.filter(m => m.net !== null);
+  if(!data.length) return '';
+  const short = v => { const a = Math.abs(v), t = a >= 1e7 ? (a / 1e7).toFixed(2) + 'Cr' : a >= 1e5 ? (a / 1e5).toFixed(2) + 'L' : a >= 1000 ? (a / 1000).toFixed(1) + 'K' : String(Math.round(a)); return (v < 0 ? '-' : '') + t; };
+  const full = v => (v < 0 ? '-' : '') + 'BDT ' + Math.round(Math.abs(v)).toLocaleString('en-IN');
+  const PARTNER = ['#6a4ce2', '#f2a600', '#ec4647', '#008a17'];
+  const text = (x, y, t, size, o = {}) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" fill="${o.fill || '#222'}" text-anchor="${o.anchor || 'middle'}"${o.bold ? ' font-weight="700"' : ''}>${esc(t)}</text>`;
+  const panel = (x0, w, title, series, sub) => {
+    const top = 86, bottom = 284, left = x0 + 44, right = x0 + w;
+    const vals = data.flatMap(m => series.map(k => k.get(m)));
+    const hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), raw = (hi - lo || 1) / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(k => k * mag).find(k => k >= raw);
+    const y1 = Math.max(Math.ceil(hi / step) * step, step), y0 = Math.floor(lo / step) * step;
+    const Y = v => bottom - (v - y0) / (y1 - y0) * (bottom - top);
+    let o = text(x0, 20, title, 15, { anchor: 'start', bold: true, fill: '#000' }), lx = x0;
+    series.forEach(k => { o += `<rect x="${lx}" y="35" width="11" height="11" rx="2" fill="${k.color}"/>` + text(lx + 16, 45, k.name, 12, { anchor: 'start', fill: '#444' }); lx += 34 + k.name.length * 6.6; });
+    for(let v = y0; v <= y1 + step / 2; v += step) o += `<line x1="${left}" x2="${right}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${Math.abs(v) < step / 2 ? '#777' : '#e3e3e3'}" stroke-width="1"/>` + text(left - 6, Y(v) + 4, Math.abs(v) < step / 2 ? '0' : short(v).replace(/\.?0+(?=[A-Za-z]|$)/, ''), 10.5, { anchor: 'end', fill: '#666' });
+    const band = (right - left) / data.length, bw = Math.min(36, (band - 14) / series.length - 2);
+    data.forEach((m, i) => {
+      const cx = left + band * (i + 0.5), sx = cx - (bw * series.length + 2 * (series.length - 1)) / 2;
+      series.forEach((k, j) => {
+        const v = k.get(m), x = sx + j * (bw + 2), z = Y(0), y = Y(v), d = Math.abs(y - z), c = Math.min(4, d, bw / 2), q = v < 0 ? -1 : 1;
+        if(d > 0) o += `<path d="M${x.toFixed(1)},${z.toFixed(1)}V${(y + q * c).toFixed(1)}q0,${-q * c} ${c},${-q * c}h${(bw - 2 * c).toFixed(1)}q${c},0 ${c},${q * c}V${z.toFixed(1)}Z" fill="${k.color}"><title>${esc(m.label + ' · ' + k.name + ': ' + full(v))}</title></path>`;
+        o += text(x + bw / 2, v < 0 ? y + 13 : y - 5, short(v), 10.5);
+      });
+      const [name, run] = m.label.split(' (');
+      o += text(cx, 304, name, 12, { bold: true }) + text(cx, 320, [sub(m), run ? 'running' : ''].filter(Boolean).join(' · '), 11, { fill: '#555' });
+    });
+    return o;
+  };
+  const chart = panel(0, 540, 'Sales, Expense & Net Profit (BDT)', [
+      { name: 'Sales', color: '#257de0', get: m => m.sales }, { name: 'Expense', color: '#f47230', get: m => m.expense }, { name: 'Net profit', color: '#00b894', get: m => m.net }],
+      m => m.sales ? 'Profit ' + (m.net / m.sales * 100).toFixed(1) + '%' : '') +
+    (shares.length ? panel(580, 400, 'Profit Share by Partner (BDT)', shares.map((x, i) => ({ name: `${x.name} ${Number(x.pct) || 0}%`, color: PARTNER[i % PARTNER.length], get: m => m.net * (Number(x.pct) || 0) / 100 })),
+      m => '') : '');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MR_CHART.w} ${MR_CHART.h}" width="${MR_CHART.w}" height="${MR_CHART.h}" style="display:block;width:100%;height:auto;" role="img" aria-label="Profit share history charts" font-family="Outfit,Calibri,Arial,sans-serif">${chart}</svg>`;
+}
+// SVG → PNG bytes, for the Word file
+async function mrSvgToPng(svg){
+  const img = new Image();
+  await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error('chart image failed')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+  const c = document.createElement('canvas'); c.width = MR_CHART.w * 2; c.height = MR_CHART.h * 2;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/png'));
+  return new Uint8Array(await blob.arrayBuffer());
 }
 
 // Builds every section as { group?, title?, headers, rows, foot?, narrow?, note? } so the screen,
@@ -5276,17 +5327,20 @@ function buildMonthlyReportSections(r){
   if(shares.length && Math.abs(pctSum - 100) > 0.001) shRows.push([pctSum < 100 ? 'Not allocated' : 'Over-allocated', p2(100 - pctSum), neg(r.tot.revenue), neg(r.tot.revenue * (100 - pctSum) / 100)]);
   sec.push({ group: 'Profit Handover:', headers: ['Partner', 'Share', 'Net profit', 'Handover (BDT)'], narrow: true, num: [1, 2, 3], boldCol: 3,
     rows: shRows, foot: ['Total', '100.00%', '', neg(r.tot.revenue)] });
-  const hh = mrHandoverHistory(r.from), cut = (v, x) => v * (Number(x.pct) || 0) / 100;
+  const hh = mrHandoverHistory(r.to), cut = (v, x) => v * (Number(x.pct) || 0) / 100;
   const hTot = f => hh.reduce((s, m) => s + (m[f] || 0), 0);
   const mg = (net, sales) => sales ? pc(net / sales * 100, 1) : '—';
   const chg = m => m.net === null || !m.prev ? '—' : ((m.net - m.prev) / Math.abs(m.prev) >= 0 ? '+' : '') + ((m.net - m.prev) / Math.abs(m.prev) * 100).toFixed(1) + '%';
-  sec.push({ title: 'Profit Share History — Previous 3 Months',
+  sec.push({ title: 'Profit Share History',
     headers: ['Month', 'Sales (BDT)', 'Expense (BDT)', 'Net profit (BDT)', 'Profit %', 'Change vs month before', ...shares.map(x => `${x.name} ${Number(x.pct) || 0}% (BDT)`)],
     num: [1, 2, 3, 4, 5].concat(shares.map((_, i) => 6 + i)),
     rows: hh.map(m => m.net === null ? [m.label, 'No data', '—', '—', '—', '—', ...shares.map(() => '—')]
       : [m.label, n(m.sales), n(m.expense), neg(m.net), mg(m.net, m.sales), chg(m), ...shares.map(x => neg(cut(m.net, x)))]),
     foot: ['Total', n(hTot('sales')), n(hTot('expense')), neg(hTot('net')), mg(hTot('net'), hTot('sales')), '', ...shares.map(x => neg(cut(hTot('net'), x)))],
-    note: "Calculated from each month's net profit at the current share percentages. Profit % = net profit ÷ sales." });
+    note: "Calculated from each month's net profit at the current share percentages. Profit % = net profit ÷ sales."
+      + (hh.some(m => / \(running\)$/.test(m.label)) ? ' The running month is still changing.' : '') });
+  const chart = mrShareChartSvg(hh, shares);
+  if(chart) sec.push({ svg: chart });
 
   // 7. Note and Achievement (written per report, one bullet per line)
   const txt = mrNotesFor(r);
@@ -5413,6 +5467,7 @@ function monthlyReportHtml(m){
   m.sections.forEach(s => {
     if(s.group) h += head(s.group, H1.includes(s.group) ? 24 : (H3.includes(s.group) ? 12 : 18));
     if(s.title) h += head(s.title, (s.caps || s.small) ? 12 : 18);
+    if(s.svg){ h += `<div style="margin:12pt 0 8pt;break-inside:avoid;">${s.svg}</div>`; return; }
     if(s.bullets){
       h += `<ul style="${MR_FONT}font-size:12pt;margin:0 0 6pt 18pt;padding:0;color:#000;">` + s.bullets.map(x => `<li style="margin:0 0 5pt;line-height:1.3;">${esc(x)}</li>`).join('') + '</ul>';
       return;
@@ -5517,7 +5572,13 @@ async function exportMonthlyReportWord(){
     out[out.length > 1 ? 1 : 0] += total - out.reduce((a, x) => a + x, 0);
     return out;
   };
+  const pics = new Map();
+  for(const sec of _mrLast.sections){ if(sec.svg){ try{ pics.set(sec, await mrSvgToPng(sec.svg)); }catch(e){} } }
   _mrLast.sections.forEach(sec => {
+    if(sec.svg){
+      if(pics.has(sec)) children.push(new Paragraph({ spacing: { before: 160, after: 120 }, children: [new D.ImageRun({ data: pics.get(sec), transformation: { width: 735, height: Math.round(735 * MR_CHART.h / MR_CHART.w) } })] }));
+      return;
+    }
     if(sec.group) children.push(head(sec.group, H1.includes(sec.group) ? 24 : (H3.includes(sec.group) ? 12 : 18)));
     if(sec.title) children.push(head(sec.title, (sec.caps || sec.small) ? 12 : 18));
     if(sec.bullets){
@@ -5566,6 +5627,7 @@ function exportMonthlyReportExcel(){
   const wb = XLSX.utils.book_new();
   const aoa = [[_mrLast.title], ['Period: ' + _mrLast.period], []];
   _mrLast.sections.forEach(s => {
+    if(s.svg) return;
     if(s.group) aoa.push([s.group.toUpperCase()]);
     if(s.title) aoa.push([s.title]);
     if(s.bullets){ s.bullets.forEach(x => aoa.push(['• ' + x])); aoa.push([]); return; }
@@ -5577,7 +5639,7 @@ function exportMonthlyReportExcel(){
   });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Report');
   _mrLast.sections.forEach(s => {
-    if(s.bullets) return;
+    if(s.bullets || s.svg) return;
     const name = (s.title || s.group || 'Sales').replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/&/g, 'and').slice(0, 31);
     if(!wb.SheetNames.includes(name)) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([s.headers, ...s.rows, ...(s.foot ? [s.foot] : []), ...(s.foot2 ? [s.foot2] : [])]), name);
   });
