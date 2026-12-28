@@ -914,9 +914,10 @@
       </div>
       <div class="kpi-grid" id="stmtAccounts" style="margin-bottom:14px;"></div>
       <div class="kpi-grid" id="stmtKpis" style="margin-bottom:18px;"></div>
+      <div id="stmtPayoneer" style="display:none;font-size:13px;margin-bottom:14px;"></div>
       <div class="table-wrap">
         <table class="db-table">
-          <thead><tr><th>Date</th><th>Particulars</th><th>Property</th><th style="text-align:right;">Debit (BDT)</th><th style="text-align:right;">Credit (BDT)</th><th style="text-align:right;">Balance (BDT)</th></tr></thead>
+          <thead><tr><th>Date</th><th>Particulars</th><th>Property</th><th class="stmt-usd" style="text-align:right;">USD received</th><th class="stmt-usd" style="text-align:right;">Rate (BDT/USD)</th><th style="text-align:right;">Debit (BDT)</th><th style="text-align:right;">Credit (BDT)</th><th style="text-align:right;">Balance (BDT)</th></tr></thead>
           <tbody id="stmtBody"></tbody>
         </table>
       </div>
@@ -5039,6 +5040,25 @@ function computeMonthlyReport(from, to){
   };
 }
 
+// Net profit of the three calendar months before the report's first month (oldest first). Months
+// tracked in the app use the same calculation as their own monthly report; older months fall back
+// to the imported historical tables. net is null when there is no data for that month.
+function mrHandoverHistory(from){
+  const hist = computeHistoricalSeries();
+  const netOf = k => {
+    const s = new Date(from.getFullYear(), from.getMonth() - k, 1), e = new Date(s.getFullYear(), s.getMonth() + 1, 0);
+    const label = WR_MONTHS[s.getMonth()] + "'" + String(s.getFullYear()).slice(2);
+    const r = computeMonthlyReport(s, e).tot;
+    const own = { label, sales: r.sales, expense: r.expense, net: r.revenue };
+    if(r.sales) return own;
+    const i = hist.months.findIndex(m => monthOrdinal(m) === s.getFullYear() * 12 + s.getMonth());
+    if(i !== -1 && (hist.totalSales[i] || hist.totalExpense[i])) return { label, sales: hist.totalSales[i], expense: hist.totalExpense[i], net: hist.totalNet[i] };
+    return r.expense ? own : { label, sales: 0, expense: 0, net: null };
+  };
+  const m = [4, 3, 2, 1].map(netOf);
+  return m.slice(1).map((x, i) => ({ ...x, prev: m[i].net }));
+}
+
 // Builds every section as { group?, title?, headers, rows, foot?, narrow?, note? } so the screen,
 // Word and Excel versions all come from the same numbers.
 const DEFAULT_PROFIT_SHARES = [{ name: 'Tomal Sir', pct: 65 }, { name: 'Tanim Sir', pct: 35 }];
@@ -5193,10 +5213,12 @@ function buildMonthlyReportSections(r){
   [['Tanim bhaiya', 'Tanim Sir'], ['Saif Bkash', 'Saif Bkash:'], ['Sajib Bkash', 'Sajib Bkash:']].forEach(([acc, label]) => {
     const L = mrLedger(acc, r.from, r.to);
     const credit = L.rows.reduce((x, t) => x + t.credit, 0), debit = L.rows.reduce((x, t) => x + t.debit, 0);
-    sec.push({ title: label, headers: ['Date', 'Particulars', 'Gateway', 'Property', 'Debit (BDT)', 'Credit (BDT)', 'Balance (BDT)'], num: [4, 5, 6], small: true,
-      rows: [['—', 'Opening balance' + (L.remark ? ' — ' + L.remark : ''), '', '', '—', '—', neg(L.opening)],
-        ...L.rows.map(t => [t.date ? fmtDate(t.date) : t.month, t.particulars, t.via || '', t.property || '', dash(t.debit), dash(t.credit), neg(t.balance)])],
-      foot: ['', 'Total / Closing balance', '', '', n(debit), n(credit), neg(L.opening + credit - debit)] });
+    const showUsd = stmtShowsUsd(acc), ux = (a, c) => showUsd ? [a, c] : [];
+    sec.push({ title: label, headers: ['Date', 'Particulars', 'Gateway', 'Property', ...ux('USD received', 'Rate'), 'Debit (BDT)', 'Credit (BDT)', 'Balance (BDT)'], num: showUsd ? [4, 5, 6, 7, 8] : [4, 5, 6], small: true,
+      note: showUsd ? payoneerSummaryText(L.rows) : '',
+      rows: [['—', 'Opening balance' + (L.remark ? ' — ' + L.remark : ''), '', '', ...ux('', ''), '—', '—', neg(L.opening)],
+        ...L.rows.map(t => [t.date ? fmtDate(t.date) : t.month, t.particulars, t.via || '', t.property || '', ...ux(t.usd ? fmtUsd2(t.usd) : '—', t.usd ? String(t.rate) : '—'), dash(t.debit), dash(t.credit), neg(t.balance)])],
+      foot: ['', 'Total / Closing balance', '', '', ...ux(fmtUsd2(stmtUsdTotal(L.rows)), ''), n(debit), n(credit), neg(L.opening + credit - debit)] });
   });
 
   // 6. Profit Handover
@@ -5207,6 +5229,16 @@ function buildMonthlyReportSections(r){
   if(shares.length && Math.abs(pctSum - 100) > 0.001) shRows.push([pctSum < 100 ? 'Not allocated' : 'Over-allocated', p2(100 - pctSum), neg(r.tot.revenue), neg(r.tot.revenue * (100 - pctSum) / 100)]);
   sec.push({ group: 'Profit Handover:', headers: ['Partner', 'Share', 'Net profit', 'Handover (BDT)'], narrow: true, num: [1, 2, 3], boldCol: 3,
     rows: shRows, foot: ['Total', '100.00%', '', neg(r.tot.revenue)] });
+  const hh = mrHandoverHistory(r.from), cut = (v, x) => v * (Number(x.pct) || 0) / 100;
+  const hTot = f => hh.reduce((s, m) => s + (m[f] || 0), 0);
+  const chg = m => m.net === null || !m.prev ? '—' : ((m.net - m.prev) / Math.abs(m.prev) >= 0 ? '+' : '') + ((m.net - m.prev) / Math.abs(m.prev) * 100).toFixed(1) + '%';
+  sec.push({ title: 'Profit Share History — Previous 3 Months',
+    headers: ['Month', 'Sales (BDT)', 'Expense (BDT)', 'Net profit (BDT)', 'Change vs month before', ...shares.map(x => `${x.name} ${Number(x.pct) || 0}% (BDT)`)],
+    num: [1, 2, 3, 4].concat(shares.map((_, i) => 5 + i)),
+    rows: hh.map(m => m.net === null ? [m.label, 'No data', '—', '—', '—', ...shares.map(() => '—')]
+      : [m.label, n(m.sales), n(m.expense), neg(m.net), chg(m), ...shares.map(x => neg(cut(m.net, x)))]),
+    foot: ['Total', n(hTot('sales')), n(hTot('expense')), neg(hTot('net')), '', ...shares.map(x => neg(cut(hTot('net'), x)))],
+    note: "Calculated from each month's net profit at the current share percentages." });
 
   // 7. Note and Achievement (written per report, one bullet per line)
   const txt = mrNotesFor(r);
@@ -5933,7 +5965,9 @@ function computeStatement(account, period){
     txns.push({
       month: c.month, mi: monthIdx(c.month), date: c.checkin || '', kind: 'credit',
       particulars: `Booking — ${c.guest || 'Guest'}${c.platform ? ' (' + c.platform + ')' : ''}`, via: c.gateway,
-      property: c.property || '', debit: 0, credit: amt
+      property: c.property || '', debit: 0, credit: amt,
+      // Dollar bookings keep the original USD and the rate used, so the BDT credit can be traced back.
+      usd: c.currency === 'USD' ? Number(c.amount) : null, rate: c.currency === 'USD' ? USD_TO_BDT : null
     });
   });
   expenses.forEach(e => {
@@ -5970,6 +6004,25 @@ function computeStatement(account, period){
   return { opening, rows, totalCredit, totalDebit, closing: opening + totalCredit - totalDebit, multi, gws, beforeStart, openingRemarks };
 }
 
+// Accounts that include Payoneer show the dollars received and the conversion rate beside each entry.
+function stmtShowsUsd(account){ return (STATEMENT_ACCOUNTS[account] || [account]).includes('Payoneer'); }
+function fmtUsd2(v){ return '$' + (Number(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function stmtUsdTotal(rows){ return rows.reduce((s, t) => s + (t.usd || 0), 0); }
+function payoneerSummary(rows){
+  const inn = rows.filter(t => t.via === 'Payoneer' && t.credit);
+  const d = inn.filter(t => t.usd), other = inn.filter(t => !t.usd);
+  const sum = (a, f) => a.reduce((s, t) => s + t[f], 0);
+  return { count: d.length, usd: sum(d, 'usd'), bdt: sum(d, 'credit'), rate: USD_TO_BDT, bdtOnlyCount: other.length, bdtOnly: sum(other, 'credit') };
+}
+function payoneerSummaryText(rows){
+  const p = payoneerSummary(rows), n = v => Math.round(v).toLocaleString('en-IN');
+  if(!p.count && !p.bdtOnlyCount) return 'No Payoneer money received in this period.';
+  const parts = [];
+  if(p.count) parts.push(`Payoneer received: ${fmtUsd2(p.usd)} from ${p.count} booking(s) × ${p.rate} BDT per USD = BDT ${n(p.bdt)}.`);
+  if(p.bdtOnlyCount) parts.push(`${p.bdtOnlyCount} Payoneer booking(s) worth BDT ${n(p.bdtOnly)} were entered in BDT, so they have no dollar figure.`);
+  return parts.join(' ');
+}
+
 function renderStatement(){
   const body = document.getElementById('stmtBody');
   if(!body) return;
@@ -5997,22 +6050,29 @@ function renderStatement(){
     { label: 'Closing balance', value: fmt(st.closing), sub: `${gateway} · ${periodLabel}`, color: balColor(st.closing) }
   ].map(k => `<div class="kpi-card"><div class="kpi-label">${k.label}</div><div class="kpi-value"${k.color ? ` style="color:${k.color};"` : ''}>BDT ${k.value}</div><div class="kpi-sub">${escapeHtml(k.sub)}</div></div>`).join('');
 
-  let html = `<tr style="color:var(--c-muted);"><td>—</td><td><i>Opening balance</i>${st.openingRemarks ? `<div style="font-size:10.5px;color:var(--c-faint);">${escapeHtml(st.openingRemarks)}</div>` : ''}</td><td></td><td></td><td></td><td style="text-align:right;color:${balColor(st.opening)};">${fmt(st.opening)}</td></tr>`;
+  const showUsd = stmtShowsUsd(gateway), usdTd = (a, b) => showUsd ? `<td style="text-align:right;white-space:nowrap;">${a}</td><td style="text-align:right;">${b}</td>` : '';
+  const cols = showUsd ? 8 : 6;
+  document.querySelectorAll('#tab-statement .stmt-usd').forEach(el => { el.style.display = showUsd ? '' : 'none'; });
+  const payEl = document.getElementById('stmtPayoneer');
+  payEl.style.display = showUsd ? 'block' : 'none';
+  payEl.textContent = showUsd ? payoneerSummaryText(st.rows) : '';
+
+  let html = `<tr style="color:var(--c-muted);"><td>—</td><td><i>Opening balance</i>${st.openingRemarks ? `<div style="font-size:10.5px;color:var(--c-faint);">${escapeHtml(st.openingRemarks)}</div>` : ''}</td><td></td>${usdTd('', '')}<td></td><td></td><td style="text-align:right;color:${balColor(st.opening)};">${fmt(st.opening)}</td></tr>`;
   if(st.beforeStart && period === 'month'){
-    html += `<tr><td colspan="6" style="color:var(--c-faint);">Statements start from ${STATEMENT_START_MONTH} — earlier months aren't included because their figures aren't reliable. Pick ${STATEMENT_START_MONTH} or a later month.</td></tr>`;
+    html += `<tr><td colspan="${cols}" style="color:var(--c-faint);">Statements start from ${STATEMENT_START_MONTH} — earlier months aren't included because their figures aren't reliable. Pick ${STATEMENT_START_MONTH} or a later month.</td></tr>`;
   } else if(!st.rows.length){
-    html += `<tr><td colspan="6" style="color:var(--c-faint);">No transactions for ${escapeHtml(gateway)} in ${escapeHtml(periodLabel)}.</td></tr>`;
+    html += `<tr><td colspan="${cols}" style="color:var(--c-faint);">No transactions for ${escapeHtml(gateway)} in ${escapeHtml(periodLabel)}.</td></tr>`;
   } else {
     html += st.rows.map(r => `<tr>
       <td style="white-space:nowrap;">${r.date ? fmtDate(r.date) : '—'}${period === 'all' ? `<div style="font-size:10.5px;color:var(--c-faint);">${escapeHtml(r.month || '')}</div>` : ''}</td>
       <td>${escapeHtml(r.particulars)}${st.multi ? `<div style="font-size:10.5px;color:var(--c-faint);">via ${escapeHtml(r.via || '')}</div>` : ''}</td>
-      <td>${escapeHtml(r.property)}</td>
+      <td>${escapeHtml(r.property)}</td>${usdTd(r.usd ? fmtUsd2(r.usd) : '—', r.usd ? r.rate : '—')}
       <td style="text-align:right;color:${r.debit ? 'var(--red)' : 'var(--c-faint)'};">${r.debit ? fmt(r.debit) : '—'}</td>
       <td style="text-align:right;color:${r.credit ? 'var(--green)' : 'var(--c-faint)'};">${r.credit ? fmt(r.credit) : '—'}</td>
       <td style="text-align:right;font-weight:600;color:${balColor(r.balance)};">${fmt(r.balance)}</td>
     </tr>`).join('');
   }
-  html += `<tr style="font-weight:600;"><td></td><td>Total / Closing balance</td><td></td>
+  html += `<tr style="font-weight:600;"><td></td><td>Total / Closing balance</td><td></td>${usdTd(fmtUsd2(stmtUsdTotal(st.rows)), '')}
     <td style="text-align:right;">${fmt(st.totalDebit)}</td><td style="text-align:right;">${fmt(st.totalCredit)}</td>
     <td style="text-align:right;color:${balColor(st.closing)};">${fmt(st.closing)}</td></tr>`;
   body.innerHTML = html;
@@ -6031,10 +6091,11 @@ function exportStatementCsv(){
   const period = document.getElementById('stmtPeriod').value;
   const st = computeStatement(gateway, period);
   const q = v => `"${String(v).replace(/"/g, '""')}"`;
-  const lines = [['Month','Date','Particulars','Gateway','Property','Debit (BDT)','Credit (BDT)','Balance (BDT)'].map(q).join(',')];
-  lines.push(['', '', st.openingRemarks ? `Opening balance — ${st.openingRemarks}` : 'Opening balance', '', '', '', '', Math.round(st.opening)].map(q).join(','));
-  st.rows.forEach(r => lines.push([r.month || '', r.date || '', r.particulars, r.via || '', r.property, r.debit ? Math.round(r.debit) : '', r.credit ? Math.round(r.credit) : '', Math.round(r.balance)].map(q).join(',')));
-  lines.push(['', '', 'Total / Closing balance', '', '', Math.round(st.totalDebit), Math.round(st.totalCredit), Math.round(st.closing)].map(q).join(','));
+  const showUsd = stmtShowsUsd(gateway), ux = (a, b) => showUsd ? [a, b] : [];
+  const lines = [['Month','Date','Particulars','Gateway','Property',...ux('USD received','Rate (BDT/USD)'),'Debit (BDT)','Credit (BDT)','Balance (BDT)'].map(q).join(',')];
+  lines.push(['', '', st.openingRemarks ? `Opening balance — ${st.openingRemarks}` : 'Opening balance', '', '', ...ux('', ''), '', '', Math.round(st.opening)].map(q).join(','));
+  st.rows.forEach(r => lines.push([r.month || '', r.date || '', r.particulars, r.via || '', r.property, ...ux(r.usd ? r.usd.toFixed(2) : '', r.usd ? r.rate : ''), r.debit ? Math.round(r.debit) : '', r.credit ? Math.round(r.credit) : '', Math.round(r.balance)].map(q).join(',')));
+  lines.push(['', '', 'Total / Closing balance', '', '', ...ux(stmtUsdTotal(st.rows).toFixed(2), ''), Math.round(st.totalDebit), Math.round(st.totalCredit), Math.round(st.closing)].map(q).join(','));
   const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -6057,9 +6118,11 @@ function statementExportData(){
     const openingText = st.openingRemarks ? `Opening balance — ${st.openingRemarks}` : 'Opening balance';
     const rows = [];
     rows.push({ month: '', date: '', particulars: openingText, via: '', property: '', debit: null, credit: null, balance: st.opening });
-    st.rows.forEach(t => rows.push({ month: t.month || '', date: t.date || '', particulars: t.particulars, via: t.via || '', property: t.property || '', debit: t.debit || null, credit: t.credit || null, balance: t.balance }));
-    rows.push({ month: '', date: '', particulars: 'Total / Closing balance', via: '', property: '', debit: st.totalDebit, credit: st.totalCredit, balance: st.closing, total: true });
-    return { account: acc, label, st, rows };
+    st.rows.forEach(t => rows.push({ month: t.month || '', date: t.date || '', particulars: t.particulars, via: t.via || '', property: t.property || '', usd: t.usd || null, rate: t.rate || null, debit: t.debit || null, credit: t.credit || null, balance: t.balance }));
+    rows.push({ month: '', date: '', particulars: 'Total / Closing balance', via: '', property: '', usd: stmtUsdTotal(st.rows), debit: st.totalDebit, credit: st.totalCredit, balance: st.closing, total: true });
+    const showUsd = stmtShowsUsd(acc);
+    // ux(a, b) gives the two dollar columns for accounts that need them, nothing for the others
+    return { account: acc, label, st, rows, ux: (a, b) => showUsd ? [a, b] : [], payoneer: showUsd ? payoneerSummaryText(st.rows) : '' };
   });
   return { period, periodLabel, accounts, r0, fmt,
     note: st => st.beforeStart && period === 'month' ? `Statements start from ${STATEMENT_START_MONTH}.` : (st.rows.length ? '' : 'No transactions in this period.') };
@@ -6269,12 +6332,13 @@ function exportExcelReport(){
     }))), 'Statement Summary');
     sx.accounts.forEach(a => {
       const aoa = [[`Statement — ${a.label} — ${sx.periodLabel}`], [],
-        ['Month','Date','Particulars','Gateway','Property','Debit (BDT)','Credit (BDT)','Balance (BDT)']];
-      a.rows.forEach(r => aoa.push([r.month, r.date, r.particulars, r.via, r.property,
+        ['Month','Date','Particulars','Gateway','Property',...a.ux('USD received','Rate (BDT/USD)'),'Debit (BDT)','Credit (BDT)','Balance (BDT)']];
+      a.rows.forEach(r => aoa.push([r.month, r.date, r.particulars, r.via, r.property, ...a.ux(r.usd ? Number(r.usd.toFixed(2)) : '', r.rate || ''),
         r.debit === null ? '' : sx.r0(r.debit), r.credit === null ? '' : sx.r0(r.credit), sx.r0(r.balance)]));
+      if(a.payoneer) aoa.push([], [a.payoneer]);
       const n = sx.note(a.st); if(n) aoa.push([], [n]);
       const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws['!cols'] = [{wch:14},{wch:12},{wch:46},{wch:16},{wch:20},{wch:13},{wch:13},{wch:14}];
+      ws['!cols'] = [{wch:14},{wch:12},{wch:46},{wch:16},{wch:20},...a.ux({wch:13},{wch:14}),{wch:13},{wch:13},{wch:14}];
       XLSX.utils.book_append_sheet(wb, ws, ('Stmt - ' + a.account).slice(0, 31));
     });
 
@@ -6378,9 +6442,10 @@ function buildReportSections(){
         sx.accounts.map(a => [a.label, sx.fmt(a.st.opening), sx.fmt(a.st.totalCredit), sx.fmt(a.st.totalDebit), sx.fmt(a.st.closing)]));
       sx.accounts.forEach(a => {
         h += `<h3>${escapeHtml(a.label)}</h3>`;
-        h += tableHtml(['Date','Particulars','Gateway','Property','Debit (BDT)','Credit (BDT)','Balance (BDT)'],
-          a.rows.map(r => [r.date ? fmtDate(r.date) : (r.total ? '' : '—'), r.particulars, r.via, r.property,
+        h += tableHtml(['Date','Particulars','Gateway','Property',...a.ux('USD received','Rate (BDT/USD)'),'Debit (BDT)','Credit (BDT)','Balance (BDT)'],
+          a.rows.map(r => [r.date ? fmtDate(r.date) : (r.total ? '' : '—'), r.particulars, r.via, r.property, ...a.ux(r.usd ? fmtUsd2(r.usd) : '', r.rate || ''),
             r.debit === null ? '—' : sx.fmt(r.debit), r.credit === null ? '—' : sx.fmt(r.credit), sx.fmt(r.balance)]));
+        if(a.payoneer) h += `<p>${escapeHtml(a.payoneer)}</p>`;
         const n = sx.note(a.st); if(n) h += `<p><i>${escapeHtml(n)}</i></p>`;
       });
       return h;
@@ -6524,9 +6589,10 @@ function exportPdfReport(){
     addSection('Account Balances', ['Account','Opening (BDT)','Total Credit (BDT)','Total Debit (BDT)','Closing (BDT)'],
       sxPdf.accounts.map(a => [a.label, sxPdf.fmt(a.st.opening), sxPdf.fmt(a.st.totalCredit), sxPdf.fmt(a.st.totalDebit), sxPdf.fmt(a.st.closing)]));
     sxPdf.accounts.forEach(a => {
-      addSection(a.label, ['Date','Particulars','Gateway','Property','Debit (BDT)','Credit (BDT)','Balance (BDT)'],
-        a.rows.map(r => [r.date ? fmtDate(r.date) : (r.total ? '' : '—'), r.particulars, r.via, r.property,
+      addSection(a.label, ['Date','Particulars','Gateway','Property',...a.ux('USD received','Rate (BDT/USD)'),'Debit (BDT)','Credit (BDT)','Balance (BDT)'],
+        a.rows.map(r => [r.date ? fmtDate(r.date) : (r.total ? '' : '—'), r.particulars, r.via, r.property, ...a.ux(r.usd ? fmtUsd2(r.usd) : '', r.rate || ''),
           r.debit === null ? '—' : sxPdf.fmt(r.debit), r.credit === null ? '—' : sxPdf.fmt(r.credit), sxPdf.fmt(r.balance)]));
+      if(a.payoneer){ doc.setFontSize(9); doc.text(a.payoneer, 14, y - 5); y += 4; }
     });
 
     // ---- Fresh page for Statistics ----
