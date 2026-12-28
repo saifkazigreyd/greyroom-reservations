@@ -5090,7 +5090,7 @@ function computeMonthlyReport(from, to){
 // tracked in the app use the same calculation as their own monthly report; older months fall back
 // to the imported historical tables. net is null when there is no data for that month.
 function mrHandoverHistory(from){
-  const hist = computeHistoricalSeries();
+  const hist = computeHistoricalSeries(true);
   const netOf = k => {
     const s = new Date(from.getFullYear(), from.getMonth() - k, 1), e = new Date(s.getFullYear(), s.getMonth() + 1, 0);
     const label = WR_MONTHS[s.getMonth()] + "'" + String(s.getFullYear()).slice(2);
@@ -5693,7 +5693,23 @@ function padArray(arr, len){
   return out;
 }
 
-function computeHistoricalSeries(){
+// Historical Analysis (Statistics tab, Monthly Report and exports) shows months from here on.
+// Earlier months stay saved; pass true to get them too.
+const HISTORY_START_MONTH = "September'26";
+function computeHistoricalSeries(includeEarlier){
+  const h = computeAllHistoricalSeries();
+  if(includeEarlier) return h;
+  const start = monthOrdinal(HISTORY_START_MONTH);
+  const keep = h.months.map((m, i) => i).filter(i => monthOrdinal(h.months[i]) >= start);
+  const cut = a => keep.map(i => a[i]);
+  const series = {};
+  Object.entries(h.series).forEach(([p, v]) => {
+    const t = { sales: cut(v.sales), expense: cut(v.expense), revenue: cut(v.revenue) };
+    if([...t.sales, ...t.expense, ...t.revenue].some(x => x)) series[p] = t;
+  });
+  return { months: cut(h.months), series, totalSales: cut(h.totalSales), totalExpense: cut(h.totalExpense), totalNet: cut(h.totalNet), properties: Object.keys(series).sort() };
+}
+function computeAllHistoricalSeries(){
   const histMonths = historicalAnalysis.months || [];
   const liveMonths = months; // global live-tracked months, e.g. ["July'26","August'26"]
   const allMonths = [...histMonths, ...liveMonths];
