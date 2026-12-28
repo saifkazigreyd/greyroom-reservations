@@ -5043,6 +5043,8 @@ function computeMonthlyReport(from, to){
 // Net profit of the three calendar months before the report's first month (oldest first). Months
 // tracked in the app use the same calculation as their own monthly report; older months fall back
 // to the imported historical tables. net is null when there is no data for that month.
+// Total expense set by hand for these months (BDT); used only in the profit share history table.
+const PROFIT_HISTORY_EXPENSE = { "October'26": 329698, "November'26": 300907 };
 function mrHandoverHistory(from){
   const hist = computeHistoricalSeries();
   const netOf = k => {
@@ -5055,7 +5057,11 @@ function mrHandoverHistory(from){
     if(i !== -1 && (hist.totalSales[i] || hist.totalExpense[i])) return { label, sales: hist.totalSales[i], expense: hist.totalExpense[i], net: hist.totalNet[i] };
     return r.expense ? own : { label, sales: 0, expense: 0, net: null };
   };
-  const m = [4, 3, 2, 1].map(netOf);
+  const adjust = x => {
+    const exp = PROFIT_HISTORY_EXPENSE[x.label];
+    return exp === undefined || x.net === null ? x : { ...x, expense: exp, net: x.sales - exp, adjusted: true };
+  };
+  const m = [4, 3, 2, 1].map(k => adjust(netOf(k)));
   return m.slice(1).map((x, i) => ({ ...x, prev: m[i].net }));
 }
 
@@ -5238,7 +5244,8 @@ function buildMonthlyReportSections(r){
     rows: hh.map(m => m.net === null ? [m.label, 'No data', '—', '—', '—', ...shares.map(() => '—')]
       : [m.label, n(m.sales), n(m.expense), neg(m.net), chg(m), ...shares.map(x => neg(cut(m.net, x)))]),
     foot: ['Total', n(hTot('sales')), n(hTot('expense')), neg(hTot('net')), '', ...shares.map(x => neg(cut(hTot('net'), x)))],
-    note: "Calculated from each month's net profit at the current share percentages." });
+    note: "Calculated from each month's net profit at the current share percentages."
+      + (hh.some(m => m.adjusted) ? ` Total expense set manually for ${hh.filter(m => m.adjusted).map(m => m.label).join(' and ')}.` : '') });
 
   // 7. Note and Achievement (written per report, one bullet per line)
   const txt = mrNotesFor(r);
