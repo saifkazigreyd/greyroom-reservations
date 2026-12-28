@@ -2751,7 +2751,7 @@ const LEGACY_EXPENSE_CATEGORY = {
   'supplies':'Supplies', 'guest amenities':'Supplies', 'consumable items':'Supplies',
   'investment':'Investment', 'utility':'Utility', 'utilities':'Utility',
   'service charge':'Service charge', 'transport':'Transport', 'wash':'Wash', 'lunch':'Lunch',
-  'refund':'Refund', 'commission':'Commission', 'bkash fee':'Bkash Fee'
+  'adjustment':'Adjustment', 'refund':'Refund', 'commission':'Commission', 'bkash fee':'Bkash Fee'
 };
 function normalizeExpenseCategory(cat, item){
   const k = String(cat || '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -2785,7 +2785,7 @@ function computeCategoryBreakdown(list){
   });
   const order = p => { const i = properties.indexOf(p); return i < 0 ? 999 : i; };
   const props = seen.sort((a, b) => order(a) - order(b) || a.localeCompare(b));
-  return { props, cats: EXPENSE_CATEGORIES.filter(c => c !== 'Investment'), cells, colTot, rowTot, grand };
+  return { props, cats: EXPENSE_CATEGORIES.filter(c => c !== 'Investment').concat(rowTot.Adjustment !== undefined ? ['Adjustment'] : []), cells, colTot, rowTot, grand };
 }
 function categoryBreakdownRows(bd){
   const f = v => v ? Math.round(v).toLocaleString('en-IN') : '–';
@@ -2803,7 +2803,7 @@ function categoryBreakdownTableHtml(list){
     <thead><tr>${t.headers.map((h, i) => `<th${i ? ' class="num"' : ''}>${escapeHtml(h)}</th>`).join('')}</tr></thead>
     <tbody>${t.rows.map(r => `<tr${r[r.length - 2] === '–' ? ' class="zero"' : ''}>${r.map((v, i) => `<td${i ? ' class="num"' : ''}>${escapeHtml(v)}</td>`).join('')}</tr>`).join('')}</tbody>
     <tfoot><tr>${t.total.map((v, i) => `<td${i ? ' class="num"' : ''}>${escapeHtml(v)}</td>`).join('')}</tr></tfoot>
-  </table></div>`;
+  </table></div>` + (bd.cats.includes('Adjustment') ? `<div class="kpi-sub" style="margin-top:10px;">${ADJUST_NOTE}</div>` : '');
 }
 
 function findExpenseBlocksInSheet(rows){
@@ -4456,6 +4456,46 @@ function isInvestment(e){ return !!e && normalizeExpenseCategory(e.category, e.i
 function isStatementOnly(e){ return !!(e && (e.statementOnly || isInvestment(e))); }
 function bizExpenses(){ return expenses.filter(e => !isStatementOnly(e)); }
 
+// ---- Property expense totals set by hand (BDT), from the final monthly report ----
+// For these months every total, ratio, margin and profit share uses the figures below. The logged
+// entries stay untouched; any difference shows as an "Adjustment" line so category tables still add up.
+// Keys are the report codes: GreyRoom = the four rooms, G7 Vantage, F3 Juliet, H3 Aurora, F7 Urban Neer.
+const SET_EXPENSES = {
+  "September'26": { GreyRoom: 100676, G7: 44636, F3: 56073, H3: 47922, F7: 0 },
+  "October'26":   { GreyRoom: 104537, G7: 45251, F3: 108088, H3: 52383, F7: 19439 },
+  "November'26":  { GreyRoom: 99756, G7: 32907, F3: 93905, H3: 39306, F7: 35033 }
+};
+const ADJUST_NOTE = 'Adjustment = the difference between the logged entries and the property expense totals set by hand for this month.';
+function setExpenseLabel(mk){ const o = monthOrdinal(mk); return Object.keys(SET_EXPENSES).find(k => monthOrdinal(k) === o); }
+// cur = { property name: logged amount }. Returns { property name: amount to use }, or null when the
+// month has no set totals. A total covering several names (the rooms) is split in the logged proportion.
+function setExpenseSplit(mk, cur){
+  const key = setExpenseLabel(mk); if(!key) return null;
+  const codeOf = name => mrCode(mrGroup(name)), out = {};
+  Object.keys(cur).forEach(k => { out[k] = 0; });
+  Object.entries(SET_EXPENSES[key]).forEach(([code, total]) => {
+    if(!total) return;
+    const names = Object.keys(cur).filter(k => codeOf(k) === code);
+    const logged = names.reduce((a, k) => a + Math.max(cur[k] || 0, 0), 0);
+    if(logged > 0){ names.forEach(k => { out[k] = total * Math.max(cur[k] || 0, 0) / logged; }); return; }
+    const own = code === 'GreyRoom' ? 'Greyroom' : (names[0] || properties.find(p => codeOf(p) === code) || code);
+    out[own] = total;
+  });
+  return out;
+}
+function setExpenseAdjustments(mk, list){
+  const cur = {};
+  list.forEach(e => { const k = e.property || 'Unspecified'; cur[k] = (cur[k] || 0) + toBdtNumber(e.amount, e.currency); });
+  const want = setExpenseSplit(mk, cur); if(!want) return [];
+  return Object.keys(want).map(k => ({ property: k, item: 'Adjustment', category: 'Adjustment', currency: 'BDT', month: mk, amount: want[k] - (cur[k] || 0) }))
+    .filter(e => Math.abs(e.amount) >= 0.005);
+}
+// Business expenses filed under a month, brought to the set totals where there are any.
+function monthExpenses(mk){
+  const list = bizExpenses().filter(e => e.month === mk);
+  return list.concat(setExpenseAdjustments(mk, list));
+}
+
 function computeMonthlyRequisition(){
   const monthScoped = bizExpenses().filter(e => e.month === currentMonth);
   const groups = {}; // key -> { label, category, qty, amount, properties:Set }
@@ -4683,7 +4723,7 @@ async function saveEditExpense(){
 function computeStatsOverview(monthKey){
   const mk = monthKey || currentMonth;
   const confirmedM = confirmed.filter(c => c.month === mk);
-  const expensesM = bizExpenses().filter(e => e.month === mk);
+  const expensesM = monthExpenses(mk);
   const handoversM = handovers.filter(h => h.month === mk);
   const totalSalesBDT = confirmedM.reduce((s,c) => s + toBdtNumber(c.amount, c.currency), 0);
   const totalExpenseBDT = expensesM.reduce((s,e) => s + toBdtNumber(e.amount, e.currency), 0);
@@ -4997,6 +5037,12 @@ function computeMonthlyReport(from, to){
   const bookings = confirmed.filter(c => inR(mrBookingDate(c)))
     .sort((a, b) => mrBookingDate(a) - mrBookingDate(b) || String(a.guest||'').localeCompare(String(b.guest||'')));
   const exps = bizExpenses().filter(e => inR(wrExpenseDate(e)));
+  // Months with set totals count in full only when the whole month is inside the period.
+  Object.keys(SET_EXPENSES).forEach(mk => {
+    const [a, b] = wrMonthBounds(mk);
+    if(a < from || b > to) return;
+    exps.push(...setExpenseAdjustments(mk, exps.filter(e => { const d = wrExpenseDate(e); return d && d >= a && d <= b; })));
+  });
   const invest = expenses.filter(e => !e.statementOnly && isInvestment(e) && inR(wrExpenseDate(e)));
   const hand = handovers.filter(h => inR(wrExpenseDate(h)));
 
@@ -5033,7 +5079,7 @@ function computeMonthlyReport(from, to){
   if(gwUnset) gateways.push({ gateway: 'Not set', total: gwUnset });
   return {
     from, to, target, bookings, rows, tot, gateways, cats, cells,
-    topItems: Object.values(items).filter(t => t.category !== 'Salary').sort((a, b) => b.total - a.total).slice(0, 5),   // salary never counts as a top item
+    topItems: Object.values(items).filter(t => t.category !== 'Salary' && t.category !== 'Adjustment').sort((a, b) => b.total - a.total).slice(0, 5),   // salary never counts as a top item
     handover: hand.reduce((s, h) => s + toBdtNumber(h.amount, 'BDT'), 0),
     investTotal: invest.reduce((s, e) => s + toBdtNumber(e.amount, e.currency), 0),
     investCount: invest.length
@@ -5043,8 +5089,6 @@ function computeMonthlyReport(from, to){
 // Net profit of the three calendar months before the report's first month (oldest first). Months
 // tracked in the app use the same calculation as their own monthly report; older months fall back
 // to the imported historical tables. net is null when there is no data for that month.
-// Total expense set by hand for these months (BDT); used only in the profit share history table.
-const PROFIT_HISTORY_EXPENSE = { "October'26": 329698, "November'26": 300907 };
 function mrHandoverHistory(from){
   const hist = computeHistoricalSeries();
   const netOf = k => {
@@ -5057,11 +5101,7 @@ function mrHandoverHistory(from){
     if(i !== -1 && (hist.totalSales[i] || hist.totalExpense[i])) return { label, sales: hist.totalSales[i], expense: hist.totalExpense[i], net: hist.totalNet[i] };
     return r.expense ? own : { label, sales: 0, expense: 0, net: null };
   };
-  const adjust = x => {
-    const exp = PROFIT_HISTORY_EXPENSE[x.label];
-    return exp === undefined || x.net === null ? x : { ...x, expense: exp, net: x.sales - exp, adjusted: true };
-  };
-  const m = [4, 3, 2, 1].map(k => adjust(netOf(k)));
+  const m = [4, 3, 2, 1].map(netOf);
   return m.slice(1).map((x, i) => ({ ...x, prev: m[i].net }));
 }
 
@@ -5165,7 +5205,7 @@ function buildMonthlyReportSections(r){
   const pr = r.rows.filter(x => x.expense);
   sec.push({ title: 'Property-wise Expense Breakdown', headers: ['Property', 'Total Expense (BDT)'], narrow: true, num: [1],
     rows: pr.slice().sort((a, c) => a.property.localeCompare(c.property)).map(x => [x.property, n(x.expense)]), foot: ['Total Expense', n(r.tot.expense)] });
-  const catOrder = EXPENSE_CATEGORIES.filter(c => c !== 'Investment');
+  const catOrder = EXPENSE_CATEGORIES.filter(c => c !== 'Investment').concat(r.cats.Adjustment !== undefined ? ['Adjustment'] : []);
   const catTotal = catOrder.reduce((s, c) => s + (r.cats[c] || 0), 0);
   sec.push({ title: 'Category-wise Expense Summary', headers: ['Expense Category', 'Total Expense (BDT)'], narrow: true, num: [1],
     rows: catOrder.map(c => [c, r.cats[c] ? n(r.cats[c]) : '–']), foot: ['Total Expense', n(catTotal)] });
@@ -5173,7 +5213,8 @@ function buildMonthlyReportSections(r){
     headers: ['Category', ...pr.map(x => x.code || x.property), 'Total', '% of total'], num: pr.map((_, i) => i + 1).concat([pr.length + 1, pr.length + 2]),
     rows: catOrder.map(c => [c, ...pr.map(x => ((r.cells[c] || {})[x.property]) ? n(r.cells[c][x.property]) : '–'), r.cats[c] ? n(r.cats[c]) : '–', catTotal ? ((r.cats[c] || 0) / catTotal * 100).toFixed(2) + '%' : '0.00%']),
     foot: ['TOTAL EXPENSE', ...pr.map(x => n(x.expense)), n(catTotal), catTotal ? '100.00%' : '0.00%'], pl: true,
-    note: r.investTotal ? `Investment ${b(r.investTotal)} is not counted as expense (statement only).` : '' });
+    note: [r.investTotal ? `Investment ${b(r.investTotal)} is not counted as expense (statement only).` : '',
+      r.cats.Adjustment !== undefined ? ADJUST_NOTE : ''].filter(Boolean).join(' ') });
 
   // 3. Statistics
   sec.push({ group: 'Statistics', title: 'Executive Overview', headers: ['Metric', 'Value'], narrow: true, rows: [
@@ -5237,15 +5278,15 @@ function buildMonthlyReportSections(r){
     rows: shRows, foot: ['Total', '100.00%', '', neg(r.tot.revenue)] });
   const hh = mrHandoverHistory(r.from), cut = (v, x) => v * (Number(x.pct) || 0) / 100;
   const hTot = f => hh.reduce((s, m) => s + (m[f] || 0), 0);
+  const mg = (net, sales) => sales ? pc(net / sales * 100, 1) : '—';
   const chg = m => m.net === null || !m.prev ? '—' : ((m.net - m.prev) / Math.abs(m.prev) >= 0 ? '+' : '') + ((m.net - m.prev) / Math.abs(m.prev) * 100).toFixed(1) + '%';
   sec.push({ title: 'Profit Share History — Previous 3 Months',
-    headers: ['Month', 'Sales (BDT)', 'Expense (BDT)', 'Net profit (BDT)', 'Change vs month before', ...shares.map(x => `${x.name} ${Number(x.pct) || 0}% (BDT)`)],
-    num: [1, 2, 3, 4].concat(shares.map((_, i) => 5 + i)),
-    rows: hh.map(m => m.net === null ? [m.label, 'No data', '—', '—', '—', ...shares.map(() => '—')]
-      : [m.label, n(m.sales), n(m.expense), neg(m.net), chg(m), ...shares.map(x => neg(cut(m.net, x)))]),
-    foot: ['Total', n(hTot('sales')), n(hTot('expense')), neg(hTot('net')), '', ...shares.map(x => neg(cut(hTot('net'), x)))],
-    note: "Calculated from each month's net profit at the current share percentages."
-      + (hh.some(m => m.adjusted) ? ` Total expense set manually for ${hh.filter(m => m.adjusted).map(m => m.label).join(' and ')}.` : '') });
+    headers: ['Month', 'Sales (BDT)', 'Expense (BDT)', 'Net profit (BDT)', 'Profit %', 'Change vs month before', ...shares.map(x => `${x.name} ${Number(x.pct) || 0}% (BDT)`)],
+    num: [1, 2, 3, 4, 5].concat(shares.map((_, i) => 6 + i)),
+    rows: hh.map(m => m.net === null ? [m.label, 'No data', '—', '—', '—', '—', ...shares.map(() => '—')]
+      : [m.label, n(m.sales), n(m.expense), neg(m.net), mg(m.net, m.sales), chg(m), ...shares.map(x => neg(cut(m.net, x)))]),
+    foot: ['Total', n(hTot('sales')), n(hTot('expense')), neg(hTot('net')), mg(hTot('net'), hTot('sales')), '', ...shares.map(x => neg(cut(hTot('net'), x)))],
+    note: "Calculated from each month's net profit at the current share percentages. Profit % = net profit ÷ sales." });
 
   // 7. Note and Achievement (written per report, one bullet per line)
   const txt = mrNotesFor(r);
@@ -5569,13 +5610,13 @@ function renderStatCategories(){
   const el = document.getElementById('statCatTable'); if(!el) return;
   document.getElementById('statCatMonth').textContent = currentMonth || '';
   const bounds = wrMonthBounds(currentMonth);
-  if(!bounds){ el.innerHTML = categoryBreakdownTableHtml(bizExpenses().filter(e => e.month === currentMonth)); return; }
+  if(!bounds){ el.innerHTML = categoryBreakdownTableHtml(monthExpenses(currentMonth)); return; }
   const rep = computeMonthlyReport(bounds[0], bounds[1]);
   const sec = buildMonthlyReportSections(rep).find(x => x.pl);
   if(!sec || !rep.tot.expense){ el.innerHTML = '<div class="empty">No expenses logged this month yet.</div>' + (sec && sec.note ? `<div class="kpi-sub">${escapeHtml(sec.note)}</div>` : ''); return; }
   const num = new Set(sec.num);
   const cells = (row, tag) => row.map((v, i) => `<${tag}${num.has(i) ? ' class="num"' : ''}>${escapeHtml(v)}</${tag}>`).join('');
-  const saved = bizExpenses().filter(e => e.month === currentMonth).reduce((a, e) => a + toBdtNumber(e.amount, e.currency), 0);
+  const saved = monthExpenses(currentMonth).reduce((a, e) => a + toBdtNumber(e.amount, e.currency), 0);
   const notes = [sec.note, Math.abs(saved - rep.tot.expense) >= 1 ? 'This table goes by each expense\'s date, like the Monthly Report. Total Expenses above goes by the month the entry was saved under, so the two differ here.' : ''].filter(Boolean);
   el.innerHTML = `<div class="table-wrap"><table class="db-table cat-pl">
     <thead><tr>${cells(sec.headers, 'th')}</tr></thead>
@@ -5686,6 +5727,19 @@ function computeHistoricalSeries(){
       expense: [...histExpense, ...liveExpense],
       revenue: [...histRevenue, ...liveRevenue]
     };
+  });
+
+  // Imported months with set expense totals (live months already have them from computePropertySummary)
+  histMonths.forEach((mk, i) => {
+    const cur = {};
+    Object.keys(series).forEach(p => { cur[p] = series[p].expense[i] || 0; });
+    const want = setExpenseSplit(mk, cur); if(!want) return;
+    Object.keys(want).forEach(p => {
+      if(!series[p]){ allProps.add(p); const z = () => allMonths.map(() => 0); series[p] = { sales: z(), expense: z(), revenue: z() }; }
+      const v = series[p];
+      if(!want[p] && !v.sales[i] && !v.expense[i]) return;
+      v.expense[i] = want[p]; v.revenue[i] = (v.sales[i] || 0) - want[p];
+    });
   });
 
   const totalSales = allMonths.map((_, i) => Object.values(series).reduce((s,v) => s + (v.sales[i] || 0), 0));
@@ -5805,7 +5859,7 @@ function renderAnalysisTab(){
 function renderTopExpenseItems(){
   const body = document.getElementById('topExpenseItemsBody');
   if(!body) return;
-  const rows = computeExpenseBreakdown().filter(r => normalizeExpenseCategory(r.category, r.item) !== 'Salary').sort((a,b) => b.total - a.total).slice(0, 10);   // salary left out
+  const rows = topExpenseRows().filter(r => normalizeExpenseCategory(r.category, r.item) !== 'Salary').sort((a,b) => b.total - a.total).slice(0, 10);   // salary left out
   if(rows.length === 0){ body.innerHTML = '<tr><td colspan="5" style="color:var(--c-faint);">No expenses logged yet.</td></tr>'; return; }
   body.innerHTML = rows.map((r,i) => `
     <tr>
@@ -5852,7 +5906,7 @@ function renderRevenueRanking(){
 
 function computeSuggestions(){
   const propSummary = computePropertySummary();
-  const expenseBreakdown = computeExpenseBreakdown();
+  const expenseBreakdown = topExpenseRows();
   const gatewayTotals = computeGatewayTotals();
   const targetEl = document.getElementById('expenseRatioTarget');
   const ratioTarget = targetEl ? (parseFloat(targetEl.value) || 45) : 45;
@@ -6175,7 +6229,7 @@ function computePropertySummary(monthKey){
     sales[key] = (sales[key] || 0) + toBdtNumber(c.amount, c.currency);
   });
   const expenseTotals = {};
-  bizExpenses().filter(e => e.month === mk).forEach(e => {
+  monthExpenses(mk).forEach(e => {
     const key = e.property || 'Unspecified';
     expenseTotals[key] = (expenseTotals[key] || 0) + toBdtNumber(e.amount, e.currency);
   });
@@ -6185,10 +6239,12 @@ function computePropertySummary(monthKey){
     return { property: p, sales: s, expense: e, revenue: s - e };
   });
 }
+// For "biggest cost" lists: real items only, without the adjustment line.
+function topExpenseRows(){ return computeExpenseBreakdown().filter(r => r.category !== 'Adjustment'); }
 function computeExpenseBreakdown(monthKey){
   const mk = monthKey || currentMonth;
   const groups = {}; // property -> { itemLabel -> { category, total } }
-  bizExpenses().filter(e => e.month === mk).forEach(e => {
+  monthExpenses(mk).forEach(e => {
     const property = e.property || 'Unspecified';
     const label = (e.item && e.item.trim()) || e.category || 'Other';
     if(!groups[property]) groups[property] = {};
@@ -6215,7 +6271,7 @@ function renderCategoryPL(){
   const m = document.getElementById('catPlMonth'); if(m) m.textContent = currentMonth || '';
   const inv = expenses.filter(e => e.month === currentMonth && isInvestment(e) && !e.statementOnly)
     .reduce((a, e) => a + toBdtNumber(e.amount, e.currency), 0);
-  el.innerHTML = categoryBreakdownTableHtml(bizExpenses().filter(e => e.month === currentMonth)) +
+  el.innerHTML = categoryBreakdownTableHtml(monthExpenses(currentMonth)) +
     (inv ? `<div style="font-size:12.5px;color:var(--c-muted);margin-top:10px;">Investment this month: <b style="color:var(--brass-bright);">BDT ${Math.round(inv).toLocaleString('en-IN')}</b> — not counted as expense; deducted only in the Statement of the account it was paid from.</div>` : '');
 }
 function renderExpenseBreakdown(){
@@ -6324,7 +6380,7 @@ function exportExcelReport(){
     // --- Financials ---
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(computeGatewayTotals().map(g => ({ Gateway: g.gateway, 'Total BDT': Math.round(g.total) }))), 'Gateway Totals');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(computePropertySummary().map(p => ({ Property: p.property, 'Sales (BDT)': Math.round(p.sales), 'Expense (BDT)': Math.round(p.expense), 'Revenue (BDT)': Math.round(p.revenue) }))), 'Property Summary');
-    { const t = categoryBreakdownRows(computeCategoryBreakdown(bizExpenses().filter(e => e.month === currentMonth)));
+    { const t = categoryBreakdownRows(computeCategoryBreakdown(monthExpenses(currentMonth)));
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([t.headers, ...t.rows, t.total]), 'Category P&L'); }
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(computeExpenseBreakdown().map(r => ({ Property: r.property, Item: r.item, Category: r.category, 'Amount (BDT)': Math.round(r.total) }))), 'Expense Breakdown');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expenseRowsForExport()), 'Expenses');
@@ -6375,7 +6431,7 @@ function exportExcelReport(){
 
     // --- Expense & Revenue Analysis ---
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
-      computeExpenseBreakdown().slice().sort((a,b)=>b.total-a.total).slice(0,10)
+      topExpenseRows().slice().sort((a,b)=>b.total-a.total).slice(0,10)
         .map((r,i) => ({ Rank: i+1, Item: r.item, Category: r.category, Property: r.property, 'Amount (BDT)': Math.round(r.total) }))
     ), 'Top Expense Items');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
@@ -6412,7 +6468,7 @@ function buildReportSections(){
   const gwTotal = gw.reduce((s,g)=>s+g.total,0);
   const hist = computeHistoricalSeries();
   const suggestions = computeSuggestions();
-  const topExpenseItems = computeExpenseBreakdown().slice().sort((a,b)=>b.total-a.total).slice(0,10);
+  const topExpenseItems = topExpenseRows().slice().sort((a,b)=>b.total-a.total).slice(0,10);
   const revenueRanking = computePropertySummary().slice().sort((a,b)=>b.revenue-a.revenue);
 
   const histTableRows = [];
@@ -6438,7 +6494,7 @@ function buildReportSections(){
     gatewayTable: tableHtml(['Gateway','Total Received (BDT)'], gw.map(g => [g.gateway, 'BDT ' + Math.round(g.total).toLocaleString('en-IN')])),
     handoverTable: tableHtml(['Property','Total Handover (BDT)'], handoverSummary.map(h => [h.property, 'BDT ' + Math.round(h.total).toLocaleString('en-IN')])),
     propertyTable: tableHtml(['Property','Sales (BDT)','Expense (BDT)','Revenue (BDT)'], props.map(p => [p.property, Math.round(p.sales).toLocaleString('en-IN'), Math.round(p.expense).toLocaleString('en-IN'), Math.round(p.revenue).toLocaleString('en-IN')])),
-    categoryPlTable: (() => { const t = categoryBreakdownRows(computeCategoryBreakdown(bizExpenses().filter(e => e.month === currentMonth))); return tableHtml(t.headers, [...t.rows, t.total]); })(),
+    categoryPlTable: (() => { const t = categoryBreakdownRows(computeCategoryBreakdown(monthExpenses(currentMonth))); return tableHtml(t.headers, [...t.rows, t.total]); })(),
     breakdownTable: tableHtml(['Property','Item','Category','Amount (BDT)'], breakdown.map(r => [r.property, r.item, r.category, Math.round(r.total).toLocaleString('en-IN')])),
     expenseTable: tableHtml(['Date','Property','Item','Category','Amount','BDT Equivalent','Paid From','Added By'], bizExpenses().filter(e => e.month === currentMonth).map(e => [e.date ? fmtDate(e.date) : '', e.property||'', e.item||'', e.category||'', fmtReceived(e.amount,e.currency), fmtBdtEquivalent(e.amount,e.currency), e.gateway||'', e.addedBy||''])),
 
@@ -6577,7 +6633,7 @@ function exportPdfReport(){
     addSection('Property-wise Sales, Expense & Revenue', ['Property','Sales (BDT)','Expense (BDT)','Revenue (BDT)'],
       computePropertySummary().map(p => [p.property, Math.round(p.sales).toLocaleString('en-IN'), Math.round(p.expense).toLocaleString('en-IN'), Math.round(p.revenue).toLocaleString('en-IN')]));
 
-    { const t = categoryBreakdownRows(computeCategoryBreakdown(bizExpenses().filter(e => e.month === currentMonth)));
+    { const t = categoryBreakdownRows(computeCategoryBreakdown(monthExpenses(currentMonth)));
       addSection('Category-wise Expense Breakdown (P&L)', t.headers, [...t.rows, t.total]); }
 
     addSection('Property-wise Expense Breakdown', ['Property','Item','Category','Amount (BDT)'],
@@ -6653,7 +6709,7 @@ function exportPdfReport(){
     y += 12;
 
     addSection('Top Expense Items', ['#','Item','Category','Property','Amount (BDT)'],
-      computeExpenseBreakdown().slice().sort((a,b)=>b.total-a.total).slice(0,10)
+      topExpenseRows().slice().sort((a,b)=>b.total-a.total).slice(0,10)
         .map((r,i) => [i+1, r.item, r.category, r.property, 'BDT '+Math.round(r.total).toLocaleString('en-IN')]));
 
     addSection('Revenue Ranking', ['#','Property','Sales','Revenue','Margin'],
