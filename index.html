@@ -5106,52 +5106,46 @@ function mrHandoverHistory(to){
   return m.slice(1).map((x, i) => ({ ...x, prev: m[i].net }));
 }
 
-// Chart for the Profit Share History table: sales, expense and net profit as trend lines, with every
-// value written in full in a table lined up under the months. Plain SVG with fixed colours so the
-// screen, the PDF and the Word picture all look the same.
+// Charts for the Profit Share History table: sales / expense / net profit, and each partner's share.
+// Plain SVG with fixed colours so the screen, the PDF and the Word picture all look the same.
+const MR_CHART = { w: 980, h: 340 };
 function mrShareChartSvg(hist, shares){
   const esc = escapeHtml, data = hist.filter(m => m.net !== null);
   if(!data.length) return '';
-  const W = 980, left = 190, right = W - 10, top = 62;
-  const full = v => (v < 0 ? '-' : '') + Math.round(Math.abs(v)).toLocaleString('en-IN');
+  const num = v => (v < 0 ? '-' : '') + Math.round(Math.abs(v)).toLocaleString('en-IN');
+  const full = v => (v < 0 ? '-' : '') + 'BDT ' + Math.round(Math.abs(v)).toLocaleString('en-IN');
+  const PARTNER = ['#6a4ce2', '#f2a600', '#ec4647', '#008a17'];
   const text = (x, y, t, size, o = {}) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${size}" fill="${o.fill || '#222'}" text-anchor="${o.anchor || 'middle'}"${o.bold ? ' font-weight="700"' : ''}>${esc(t)}</text>`;
-  // Biggest dot first, so two lines meeting at the same value both stay visible.
-  const lines = [
-    { name: 'Sales', color: '#257de0', dash: '', r: 5, get: m => m.sales },
-    { name: 'Expense', color: '#f47230', dash: '2 6', r: 7, get: m => m.expense },
-    { name: 'Net profit', color: '#00b894', dash: '12 6', r: 4, get: m => m.net }];
-  const vals = data.flatMap(m => lines.map(k => k.get(m)));
-  const hi = Math.max(0, ...vals), lo = Math.min(0, ...vals);
-  // One gridline per lakh; only a very large range (over 20 lakh) moves to a wider step.
-  const step = 100000 * Math.max(1, Math.ceil((hi - lo) / 2000000));
-  const n0 = Math.floor(lo / step), n1 = Math.max(Math.ceil(hi / step), 1);
-  const bottom = top + Math.max(200, (n1 - n0) * 28);
-  const Y = v => bottom - (v / step - n0) / (n1 - n0) * (bottom - top);
-  const band = (right - left) / data.length, X = i => left + band * (i + 0.5);
-  let o = text(0, 18, 'Profit Trend (BDT)', 15, { anchor: 'start', bold: true, fill: '#000' }), lx = 0;
-  const key = (x, y, k) => `<line x1="${x}" x2="${x + 28}" y1="${y}" y2="${y}" stroke="${k.color}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${k.dash}"/>`;
-  lines.forEach(k => { o += key(lx + 2, 38, k) + text(lx + 38, 42, k.name, 12, { anchor: 'start', fill: '#444' }); lx += 62 + k.name.length * 7; });
-  for(let g = n0; g <= n1; g++) o += `<line x1="${left}" x2="${right}" y1="${Y(g * step).toFixed(1)}" y2="${Y(g * step).toFixed(1)}" stroke="${g === 0 ? '#777' : '#e3e3e3'}" stroke-width="1"/>` + text(left - 8, Y(g * step) + 4, full(g * step), 11, { anchor: 'end', fill: '#666' });
-  lines.forEach(k => { if(data.length > 1) o += `<path d="${data.map((m, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(k.get(m)).toFixed(1)).join('')}" fill="none" stroke="${k.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${k.dash}"/>`; });
-  lines.slice().sort((x, y) => y.r - x.r).forEach(k => data.forEach((m, i) => {
-    o += `<circle cx="${X(i).toFixed(1)}" cy="${Y(k.get(m)).toFixed(1)}" r="${k.r}" fill="${k.color}" stroke="#fff" stroke-width="1.5"><title>${esc(m.label + ' · ' + k.name + ': BDT ' + full(k.get(m)))}</title></circle>`;
-  }));
-  // Value table under the plot
-  let y = bottom + 26;
-  data.forEach((m, i) => { o += text(X(i), y, m.label, 13, { bold: true, fill: '#000' }); });
-  const rows = [
-    ...lines.map(k => ({ name: k.name, key: k, get: m => full(k.get(m)), bold: k.name === 'Net profit' })),
-    { name: 'Profit %', get: m => m.sales ? (m.net / m.sales * 100).toFixed(1) + '%' : '—' },
-    ...shares.map(x => ({ name: `${x.name} ${Number(x.pct) || 0}%`, get: m => full(m.net * (Number(x.pct) || 0) / 100) }))];
-  rows.forEach(r => {
-    o += `<line x1="0" x2="${right}" y1="${y + 9}" y2="${y + 9}" stroke="#d0d0d0" stroke-width="1"/>`;
-    y += 26;
-    if(r.key) o += key(2, y - 4, r.key);
-    o += text(38, y, r.name, 13, { anchor: 'start', bold: r.bold });
-    data.forEach((m, i) => { o += text(X(i), y, r.get(m), 13, { bold: r.bold }); });
-  });
-  const H = y + 14;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="display:block;width:100%;height:auto;" role="img" aria-label="Trend of sales, expense and net profit by month, with a value table" font-family="Outfit,Calibri,Arial,sans-serif">${o}</svg>`;
+  const panel = (x0, w, title, series, sub) => {
+    const top = 86, bottom = 284, left = x0 + 52, right = x0 + w;
+    const vals = data.flatMap(m => series.map(k => k.get(m)));
+    const hi = Math.max(0, ...vals), lo = Math.min(0, ...vals), size = hi >= 1e6 || lo <= -1e5 ? 8.5 : 9.5;
+    // One gridline per lakh; only a very large range (over 20 lakh) moves to a wider step.
+    const step = 100000 * Math.max(1, Math.ceil((hi - lo) / 2000000));
+    const y1 = Math.max(Math.ceil(hi / step) * step, step), y0 = Math.floor(lo / step) * step;
+    const Y = v => bottom - (v - y0) / (y1 - y0) * (bottom - top);
+    let o = text(x0, 20, title, 15, { anchor: 'start', bold: true, fill: '#000' }), lx = x0;
+    series.forEach(k => { o += `<rect x="${lx}" y="35" width="11" height="11" rx="2" fill="${k.color}"/>` + text(lx + 16, 45, k.name, 12, { anchor: 'start', fill: '#444' }); lx += 34 + k.name.length * 6.6; });
+    for(let v = y0; v <= y1 + step / 2; v += step) o += `<line x1="${left}" x2="${right}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${Math.abs(v) < step / 2 ? '#777' : '#e3e3e3'}" stroke-width="1"/>` + text(left - 6, Y(v) + 4, num(v), 10, { anchor: 'end', fill: '#666' });
+    const band = (right - left) / data.length, bw = Math.min(38, (band - 4) / series.length - 2);
+    data.forEach((m, i) => {
+      const cx = left + band * (i + 0.5), sx = cx - (bw * series.length + 2 * (series.length - 1)) / 2;
+      series.forEach((k, j) => {
+        const v = k.get(m), x = sx + j * (bw + 2), z = Y(0), y = Y(v), d = Math.abs(y - z), c = Math.min(4, d, bw / 2), q = v < 0 ? -1 : 1;
+        if(d > 0) o += `<path d="M${x.toFixed(1)},${z.toFixed(1)}V${(y + q * c).toFixed(1)}q0,${-q * c} ${c},${-q * c}h${(bw - 2 * c).toFixed(1)}q${c},0 ${c},${q * c}V${z.toFixed(1)}Z" fill="${k.color}"><title>${esc(m.label + ' · ' + k.name + ': ' + full(v))}</title></path>`;
+        o += text(x + bw / 2, v < 0 ? y + 13 : y - 5, num(v), size).replace('<text ', '<text stroke="#fff" stroke-width="3" paint-order="stroke" ');
+      });
+      const [name, run] = m.label.split(' (');
+      o += text(cx, 304, name, 12, { bold: true }) + text(cx, 320, [sub(m), run ? 'running' : ''].filter(Boolean).join(' · '), 11, { fill: '#555' });
+    });
+    return o;
+  };
+  const chart = panel(0, 560, 'Sales, Expense & Net Profit (BDT)', [
+      { name: 'Sales', color: '#257de0', get: m => m.sales }, { name: 'Expense', color: '#f47230', get: m => m.expense }, { name: 'Net profit', color: '#00b894', get: m => m.net }],
+      m => m.sales ? 'Profit ' + (m.net / m.sales * 100).toFixed(1) + '%' : '') +
+    (shares.length ? panel(590, 390, 'Profit Share by Partner (BDT)', shares.map((x, i) => ({ name: `${x.name} ${Number(x.pct) || 0}%`, color: PARTNER[i % PARTNER.length], get: m => m.net * (Number(x.pct) || 0) / 100 })),
+      m => '') : '');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${MR_CHART.w} ${MR_CHART.h}" width="${MR_CHART.w}" height="${MR_CHART.h}" style="display:block;width:100%;height:auto;" role="img" aria-label="Profit share history charts" font-family="Outfit,Calibri,Arial,sans-serif">${chart}</svg>`;
 }
 function mrSvgSize(svg){ const m = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/); return { w: +m[1], h: +m[2] }; }
 // SVG → PNG bytes, for the Word file
