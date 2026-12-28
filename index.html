@@ -5539,40 +5539,48 @@ async function exportMonthlyReportWord(){
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 0 }, children: [run('Greyroom Sales Report', { size: 48, bold: true })] }),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 280 }, children: [run(_mrLast.titleSub, { size: 48, bold: true })] })
   ];
-  // Every column gets room for its longest word (numbers: the whole number) so nothing breaks
-  // mid-word; text columns then share whatever width is left, by how much text they hold.
-  const colWidths = (sec, total, pt) => {
+  // Column widths come from the real width of the text in Outfit. Every column gets room for its longest
+  // word (numbers and dates: the whole value), so no word is ever cut in the middle. When a table does not
+  // fit at its normal size, its font size goes down half a point at a time until every word fits.
+  try{ await Promise.all([document.fonts.load('400 20px Outfit'), document.fonts.load('700 20px Outfit')]); }catch(e){}
+  const ctx = document.createElement('canvas').getContext('2d');
+  const PAD = 60, SAFE = 1.05;   // side padding per cell edge (twips); allowance for Word measuring slightly wider
+  const unit = {};
+  const textW = (t, bold) => {   // width in twips at 1pt
+    const k = (bold ? 'b' : 'n') + t;
+    if(unit[k] === undefined){ ctx.font = `${bold ? 700 : 400} 100px Outfit, Calibri, Arial, sans-serif`; unit[k] = ctx.measureText(t).width / 100 * 20 * SAFE; }
+    return unit[k];
+  };
+  const layoutTable = (sec, total, basePt) => {
     const num = new Set(sec.num || []);
-    const body = [...sec.rows, ...(sec.foot ? [sec.foot] : []), ...(sec.foot2 ? [sec.foot2] : [])];
-    const charW = pt * 11.5, pad = 200;
-    const words = v => String(v ?? '').split(/\s+/).map(w => w.length);
-    const minW = sec.headers.map((h, i) => {
-      const hw = Math.max(...words(h)) * 1.0;
-      const bw = Math.max(0, ...body.map(r => num.has(i) ? String(r[i] ?? '').length : Math.max(...words(r[i]))));
-      return Math.ceil(Math.max(hw, bw, 2) * charW + pad);
+    const rows = [{ c: sec.headers, bold: true, head: true }, ...sec.rows.map(c => ({ c })), ...[sec.foot, sec.foot2].filter(Boolean).map(c => ({ c, bold: true }))];
+    const cols = sec.headers.map((_, i) => {
+      let min = 0, full = 0;
+      rows.forEach(r => {
+        const t = String(r.c[i] ?? '').trim(); if(!t) return;
+        const bold = !!r.bold || i === 0 || i === sec.boldCol;
+        const w = textW(t, bold);
+        const whole = !r.head && (num.has(i) || /^\d{1,2} [A-Z][a-z]{2} \d{4}$/.test(t));
+        min = Math.max(min, whole ? w : Math.max(...t.split(/\s+/).map(x => textW(x, bold))));
+        full = Math.max(full, w);
+      });
+      return { min, full };
     });
-    const full = sec.headers.map((h, i) => Math.max(String(h).length * 0.6, ...body.map(r => String(r[i] ?? '').length)) * charW + pad);
-    const out = minW.slice();
-    let extra = total - out.reduce((a, x) => a + x, 0);
+    const edge = 2 * PAD + 20;
+    const widthsAt = pt => cols.map(c => Math.ceil(Math.max(c.min * pt, pt * 10) + edge));
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    let pt = basePt, out = widthsAt(pt);
+    while(sum(out) > total && pt > 5){ pt -= 0.5; out = widthsAt(pt); }
+    const extra = total - sum(out);
     if(extra > 0){
-      const textIdx = sec.headers.map((_, i) => i).filter(i => !num.has(i) && full[i] > minW[i]);
-      const want = textIdx.map(i => full[i] - minW[i]);
-      const wsum = want.reduce((a, x) => a + x, 0);
-      if(wsum > 0) textIdx.forEach((i, k) => { out[i] += Math.floor(extra * Math.min(1, wsum / extra) * want[k] / wsum); });
-      extra = total - out.reduce((a, x) => a + x, 0);
-      if(extra > 0){ const all = out.reduce((a, x) => a + x, 0); out.forEach((x, i) => { out[i] += Math.floor(extra * x / all); }); }
-    } else if(extra < 0){
-      // Too wide: text columns give way first (they can wrap), numbers keep their room.
-      const textIdx = sec.headers.map((_, i) => i).filter(i => !num.has(i));
-      const textSum = textIdx.reduce((a, i) => a + out[i], 0);
-      const floor = 520 * textIdx.length;
-      const target = Math.max(floor, textSum + extra);
-      textIdx.forEach(i => { out[i] = Math.max(520, Math.floor(out[i] * target / textSum)); });
-      const all = out.reduce((a, x) => a + x, 0);
-      if(all > total) out.forEach((x, i) => { out[i] = Math.floor(x * total / all); });
-    }
-    out[out.length > 1 ? 1 : 0] += total - out.reduce((a, x) => a + x, 0);
-    return out;
+      // Spare room goes first to columns whose text would wrap, then evenly.
+      const want = cols.map((c, i) => Math.max(0, Math.ceil(c.full * pt + edge) - out[i])), w = sum(want);
+      if(w > 0) out = out.map((x, i) => x + Math.floor(want[i] * Math.min(1, extra / w)));
+      const rest = total - sum(out), base = sum(out);
+      out = out.map(x => x + Math.floor(rest * x / base));
+    } else if(extra < 0){ const all = sum(out); out = out.map(x => Math.floor(x * total / all)); }
+    out[out.length > 1 ? 1 : 0] += total - sum(out);
+    return { widths: out, pt };
   };
   const pics = new Map();
   for(const sec of _mrLast.sections){ if(sec.svg){ try{ pics.set(sec, await mrSvgToPng(sec.svg)); }catch(e){} } }
@@ -5588,17 +5596,16 @@ async function exportMonthlyReportWord(){
       return;
     }
     if(!sec.rows.length){ children.push(new Paragraph({ children: [run(sec.empty || 'Nothing in this period.', { size: 22, color: '555555' })] })); return; }
-    const pt = (sec.pl || sec.small) ? 10 : 11;
     // Very wide tables (many columns) run into the side margins, as in the original report.
     const wide = !sec.narrow && sec.headers.length >= 9;
     const total = sec.narrow ? 6700 : (wide ? 11900 : FULL);
-    const widths = colWidths(sec, total, pt);
+    const { widths, pt } = layoutTable(sec, total, (sec.pl || sec.small) ? 10 : 11);
     const num = new Set(sec.num || []);
     const cell = (v, i, o) => new TableCell({
       width: { size: widths[i], type: WidthType.DXA },
-      margins: { top: 30, bottom: 30, left: 90, right: 90 },
+      margins: { top: 0, bottom: 0, left: PAD, right: PAD },   // rows as tight as they go
       shading: o.fill ? { type: ShadingType.CLEAR, color: 'auto', fill: o.fill } : undefined,
-      children: [new Paragraph({ alignment: num.has(i) ? AlignmentType.RIGHT : AlignmentType.LEFT, spacing: { after: 0 },
+      children: [new Paragraph({ alignment: num.has(i) ? AlignmentType.RIGHT : AlignmentType.LEFT, spacing: { before: 0, after: 0, line: Math.round(pt * 24), lineRule: D.LineRuleType.EXACT },
         children: [run(v ?? '', { size: pt * 2, bold: o.bold || i === 0 || i === sec.boldCol,
           color: v === 'Within target' ? '1D7A3A' : (v === 'Not in target' ? 'B3261E' : '000000') })] })]
     });
