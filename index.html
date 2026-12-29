@@ -1168,11 +1168,12 @@
         <div id="mrBudgetStatus" aria-live="polite" style="font-size:12px;color:var(--c-muted);margin-top:8px;"></div>
       </details>
       <details class="manage-props" id="mrPayoutBox" style="margin-top:14px;" open>
-        <summary>Handover Amount — <span id="mrPayMonth">this month</span> profit</summary>
+        <summary>Handover Amount</summary>
         <div id="mrPayForm">
           <div class="mr-controls" style="margin-top:10px;">
             <div><label for="mrPayDone">Handed over?</label><select id="mrPayDone" onchange="mrPayToggle()"><option value="no">No</option><option value="yes">Yes</option></select></div>
             <div class="mr-pay-yes"><label for="mrPayTo">Handed over to</label><select id="mrPayTo"></select></div>
+            <div class="mr-pay-yes"><label for="mrPayFor">Profit of month</label><select id="mrPayFor"></select></div>
             <div class="mr-pay-yes"><label for="mrPayAmount">Handover amount (BDT)</label><input id="mrPayAmount" inputmode="decimal" placeholder="Amount"></div>
             <div class="mr-pay-yes"><label for="mrPayFrom">Source of fund</label><select id="mrPayFrom"></select></div>
             <div class="mr-pay-yes"><label for="mrPayDate">Date</label><input id="mrPayDate" type="date"></div>
@@ -5400,17 +5401,17 @@ function buildMonthlyReportSections(r){
   const p2 = v => (Number(v) || 0).toFixed(2) + '%';
   const shRows = shares.map(x => [x.name, p2(x.pct), neg(r.tot.revenue), neg(r.tot.revenue * (Number(x.pct) || 0) / 100)]);
   if(shares.length && Math.abs(pctSum - 100) > 0.001) shRows.push([pctSum < 100 ? 'Not allocated' : 'Over-allocated', p2(100 - pctSum), neg(r.tot.revenue), neg(r.tot.revenue * (100 - pctSum) / 100)]);
-  // Handover Amount: what each partner has actually received for this period's profit.
+  // Handover Amount: money handed over in this period, or for this period's profit.
   // Months before December'26 had no such record, so they show it only when something was entered.
   const [hoA, hoB] = mrMonthsInRange(r.from, r.to);
-  const paid = profitPayouts.filter(h => { const o = monthOrdinal(h.forMonth); return o >= hoA && o <= hoB; })
+  const paid = profitPayouts.filter(h => [h.forMonth, payoutMonth(h)].some(m => { const o = monthOrdinal(m); return o >= hoA && o <= hoB; }))
     .sort((a, c) => String(a.date).localeCompare(String(c.date)));
   if(paid.length || hoB >= monthOrdinal("December'26")){
     const names = [...new Set([...shares.map(x => x.name), ...paid.map(h => h.partner)])];
-    sec.push({ group: 'Handover Amount:', headers: ['Partner', 'Handed over', 'Date', 'Source of fund', 'Amount (BDT)'], num: [4],
+    sec.push({ group: 'Handover Amount:', headers: ['Partner', 'Handed over', 'Profit of', 'Date', 'Source of fund', 'Amount (BDT)'], num: [5],
       rows: names.flatMap(nm => { const mine = paid.filter(h => h.partner === nm);
-        return mine.length ? mine.map(h => [nm, 'Yes', fmtDate(h.date), h.gateway, n(h.amount)]) : [[nm, 'No', '—', '—', '—']]; }),
-      foot: ['Total', '', '', '', n(paid.reduce((t, h) => t + Number(h.amount), 0))],
+        return mine.length ? mine.map(h => [nm, 'Yes', h.forMonth, fmtDate(h.date), h.gateway, n(h.amount)]) : [[nm, 'No', '—', '—', '—', '—']]; }),
+      foot: ['Total', '', '', '', '', n(paid.reduce((t, h) => t + Number(h.amount), 0))],
       note: paid.length ? 'Taken from the source of fund on the date shown, so it appears as a debit in that account\'s statement. Not counted as expense.' : '' });
   }
 
@@ -5575,6 +5576,7 @@ function mrPayReset(){
   _mrPayEdit = null;
   document.getElementById('mrPayDone').value = 'no';
   document.getElementById('mrPayAmount').value = '';
+  document.getElementById('mrPayFor').value = mrPayoutMonth();
   document.getElementById('mrPayDate').value = todayStr();
   document.getElementById('mrPaySave').textContent = 'Save handover';
   document.getElementById('mrPayCancel').style.display = 'none';
@@ -5584,26 +5586,27 @@ function mrPayReset(){
 function renderPayoutEditor(){
   const list = document.getElementById('mrPayList'), mk = mrPayoutMonth(); if(!list || !mk) return;
   const n = v => Math.round(v).toLocaleString('en-IN');
-  document.getElementById('mrPayMonth').textContent = mk;
   document.getElementById('mrPayForm').style.display = isViewer ? 'none' : '';
   const shares = ((profitShares && profitShares.length) ? profitShares : DEFAULT_PROFIT_SHARES).filter(x => x && x.name);
-  const mine = profitPayouts.filter(h => h.forMonth === mk).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  // Every handover is listed, whatever month is picked above, so an entry can always be found and corrected.
+  const mine = profitPayouts.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const names = [...new Set([...shares.map(x => x.name), ...mine.map(h => h.partner)])];
   const fill = (id, opts) => { const el = document.getElementById(id), v = el.value; el.innerHTML = opts.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join(''); if(opts.includes(v)) el.value = v; };
   fill('mrPayTo', names); fill('mrPayFrom', ['Saif Bkash', 'Sajib Bkash', ...FIXED_GATEWAYS.filter(g => !/^(Saif|Sajib) Bkash$/.test(g))]);
-  if(_mrPayMonth !== mk){ _mrPayMonth = mk; mrPayReset(); }
+  fill('mrPayFor', [...new Set([mk, ...months, ...mine.map(h => h.forMonth)])].sort((a, b) => monthOrdinal(b) - monthOrdinal(a)));
+  if(_mrPayMonth !== mk){ _mrPayMonth = mk; if(!_mrPayEdit) mrPayReset(); }
   mrPayToggle();
   list.innerHTML = mine.length ? mine.map(h => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--c-line,rgba(128,128,128,.3));">
-      <span style="flex:1 1 220px;"><b>${escapeHtml(h.partner)}</b>: BDT ${n(h.amount)} from ${escapeHtml(h.gateway)}, ${escapeHtml(fmtDate(h.date))}</span>
+      <span style="flex:1 1 220px;"><b>${escapeHtml(h.partner)}</b>: BDT ${n(h.amount)} from ${escapeHtml(h.gateway)}, ${escapeHtml(fmtDate(h.date))} (${escapeHtml(h.forMonth)} profit)</span>
       ${isViewer ? '' : `<button class="btn-ghost" style="margin:0;padding:5px 10px;" onclick="mrEditPayout('${escapeHtml(h.id)}')">Edit</button>
       <button class="btn-ghost" style="margin:0;padding:5px 10px;" onclick="mrDeletePayout('${escapeHtml(h.id)}')">${_mrPayDel === h.id ? 'Confirm delete' : 'Delete'}</button>`}
-    </div>`).join('') : `<div style="font-size:12px;color:var(--c-muted2);">No handover recorded for ${escapeHtml(mk)} yet.</div>`;
+    </div>`).join('') : `<div style="font-size:12px;color:var(--c-muted2);">No handover recorded yet.</div>`;
 }
 function mrEditPayout(id){
   const h = profitPayouts.find(x => x.id === id); if(!h || isViewer) return;
   _mrPayEdit = id; _mrPayDel = null; renderPayoutEditor();
   document.getElementById('mrPayDone').value = 'yes';
-  document.getElementById('mrPayTo').value = h.partner; document.getElementById('mrPayFrom').value = h.gateway;
+  document.getElementById('mrPayTo').value = h.partner; document.getElementById('mrPayFor').value = h.forMonth; document.getElementById('mrPayFrom').value = h.gateway;
   document.getElementById('mrPayAmount').value = Number(h.amount).toLocaleString('en-IN'); document.getElementById('mrPayDate').value = h.date;
   document.getElementById('mrPaySave').textContent = 'Update handover'; document.getElementById('mrPayCancel').style.display = '';
   document.getElementById('mrPayStatus').textContent = ''; mrPayToggle();
@@ -5622,19 +5625,19 @@ function mrSavePayout(){
   if(isViewer || !_mrLast){ showToast('View-only access'); return; }
   if(managerBlocked()) return;
   const val = id => document.getElementById(id).value, st = document.getElementById('mrPayStatus');
-  const amount = budgetNumber(val('mrPayAmount')), date = val('mrPayDate'), partner = val('mrPayTo'), gateway = val('mrPayFrom'), forMonth = mrPayoutMonth();
+  const amount = budgetNumber(val('mrPayAmount')), date = val('mrPayDate'), partner = val('mrPayTo'), gateway = val('mrPayFrom'), forMonth = val('mrPayFor');
   if(!Number.isFinite(amount) || amount <= 0){ st.textContent = 'Write the handover amount.'; return; }
   if(!wrParse(date)){ st.textContent = 'Pick the date of the handover.'; return; }
   if(monthOrdinal(payoutMonth({ date })) < monthOrdinal(STATEMENT_START_MONTH)){ st.textContent = `Statements start from ${STATEMENT_START_MONTH}. Pick a date from then on.`; return; }
   const now = new Date().toISOString(), old = _mrPayEdit && profitPayouts.find(x => x.id === _mrPayEdit);
-  if(old) Object.assign(old, { partner, amount, gateway, date, editedAt: now });
+  if(old) Object.assign(old, { partner, amount, gateway, date, forMonth, month: forMonth, editedAt: now });
   else profitPayouts = [...profitPayouts, { id: uid(), forMonth, month: forMonth, partner, amount, gateway, date, addedBy: session ? session.name : '', addedAt: now }];
   savePayouts();
   const txt = `BDT ${Math.round(amount).toLocaleString('en-IN')}`;
   logActivity(`${old ? 'updated' : 'recorded'} the ${forMonth} profit handover to ${partner} (${txt} from ${gateway})`);
   mrPayReset(); renderMonthlyReport(); renderStatement();
   const acc = Object.keys(STATEMENT_ACCOUNTS).find(a => STATEMENT_ACCOUNTS[a].includes(gateway)), bal = computeStatement(acc, 'all').closing;
-  st.textContent = `Saved: ${txt} to ${partner} from ${gateway}. ${acc === 'Tanim bhaiya' ? 'Tanim Sir' : acc} balance is now BDT ${Math.round(bal).toLocaleString('en-IN')}.` + (bal < 0 ? ' This is below zero, so check the amount and the source of fund.' : '');
+  st.textContent = `Saved: ${txt} to ${partner} from ${gateway}, ${forMonth} profit. ${acc === 'Tanim bhaiya' ? 'Tanim Sir' : acc} balance is now BDT ${Math.round(bal).toLocaleString('en-IN')}.` + (bal < 0 ? ' This is below zero, so check the amount and the source of fund.' : '');
 }
 
 function renderShareEditor(){
