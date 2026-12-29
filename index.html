@@ -5897,8 +5897,9 @@ async function buildMonthlyReportPdf(m, A){
   }
 
   const last = doc.getNumberOfPages(), slot = (H - 40 - 5 * (tabs.length - 1)) / tabs.length, tabH = Math.min(slot, 112);
+  // jsPDF writes the link area upside down (top edge first), which some phone apps cannot tap. Bottom edge first is the standard form.
   // The target is the exact top of the page. With a plain "Fit" link, Chrome keeps the old scroll position and opens the page halfway down.
-  const go = (x, yy, w, h, page) => doc.link(x, yy, w, h, { pageNumber: page, magFactor: 'XYZ', left: 0, top: 0, zoom: 0 });
+  const go = (x, yy, w, h, page) => doc.link(x, yy + h, w, -h, { pageNumber: page, magFactor: 'XYZ', left: 0, top: 0, zoom: 0 });
   const logoH = w => w * 320 / 484;
   const end = k => k + 1 < tabs.length ? tabs[k + 1].page - 1 : last;
 
