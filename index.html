@@ -1129,7 +1129,7 @@
     <div class="panel" style="margin-bottom:24px;">
       <h2>Greyroom — Monthly Report</h2>
       <div style="font-size:12.5px;color:var(--c-muted);margin-bottom:14px;">
-        Pick a month, or any from–to dates. The report below fills in by itself: Sales (every booking), Financials, Statistics, Historical Analysis, Balance Calculation with each account's statement, Profit Handover, then Note and Achievement. Investment and personal (statement-only) expenses are not counted as expense.
+        Pick a month, or any from–to dates. The report below fills in by itself: Sales (every booking), Financials, Statistics, Historical Analysis, Balance Calculation with each account's statement, Handover Amount, Profit Handover, then Note and Achievement. Investment and personal (statement-only) expenses are not counted as expense.
       </div>
       <div class="mr-controls">
         <div><label>Month</label><select id="mrMonth" onchange="mrPickMonth(this.value)"></select></div>
@@ -1166,6 +1166,24 @@
           <button class="btn" style="margin:0;" id="mrBudgetSave" onclick="mrSaveBudget()">Save budget</button>
         </div>
         <div id="mrBudgetStatus" aria-live="polite" style="font-size:12px;color:var(--c-muted);margin-top:8px;"></div>
+      </details>
+      <details class="manage-props" id="mrPayoutBox" style="margin-top:14px;" open>
+        <summary>Handover Amount — <span id="mrPayMonth">this month</span> profit</summary>
+        <div id="mrPayForm">
+          <div class="mr-controls" style="margin-top:10px;">
+            <div><label for="mrPayDone">Handed over?</label><select id="mrPayDone" onchange="mrPayToggle()"><option value="no">No</option><option value="yes">Yes</option></select></div>
+            <div class="mr-pay-yes"><label for="mrPayTo">Handed over to</label><select id="mrPayTo"></select></div>
+            <div class="mr-pay-yes"><label for="mrPayAmount">Handover amount (BDT)</label><input id="mrPayAmount" inputmode="decimal" placeholder="Amount"></div>
+            <div class="mr-pay-yes"><label for="mrPayFrom">Source of fund</label><select id="mrPayFrom"></select></div>
+            <div class="mr-pay-yes"><label for="mrPayDate">Date</label><input id="mrPayDate" type="date"></div>
+          </div>
+          <div class="mr-pay-yes" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+            <button class="btn" style="margin:0;" id="mrPaySave" onclick="mrSavePayout()">Save handover</button>
+            <button class="btn-ghost" style="margin:0;display:none;" id="mrPayCancel" onclick="mrPayReset()">Cancel edit</button>
+          </div>
+        </div>
+        <div id="mrPayStatus" aria-live="polite" style="font-size:12px;color:var(--c-muted);margin-top:8px;"></div>
+        <div id="mrPayList" style="margin-top:8px;font-size:13px;"></div>
       </details>
       <details class="manage-props" id="mrShareBox" style="margin-top:14px;">
         <summary>Profit handover — who gets what share</summary>
@@ -1398,6 +1416,9 @@ let pending = [];
 let confirmed = [];
 let expenses = [];     // [{id,property,category,date,currency,amount,notes,addedBy,addedAt}]
 let handovers = [];    // [{id,property,guest,amount,date,addedBy,addedAt}] — internal cash handover tracking, NOT sales revenue
+// Profit handed over to the partners: [{id, forMonth, date, partner, amount, gateway, addedBy, addedAt}].
+// Not an expense: it only takes money out of the account it was paid from (see computeStatement).
+let profitPayouts = [];
 let historicalAnalysis = { months: [], sales: {}, expense: {}, revenue: {} }; // imported month-by-month totals, current month is computed live and appended for display
 let months = [];         // e.g. ["July'26", "August'26"] — live tracked months, each entry tagged .month
 let currentMonth = null; // which month tab is active right now
@@ -1644,7 +1665,7 @@ function flushActivityLog(){
 // ---------------- Notifications ----------------
 // Changes to the data (bookings, expenses, handovers, properties, months) become notifications.
 // Sign-ins, exports and access management stay in the admin's activity log only.
-const NOTIF_SKIP = /^(signed (in|out)\b|exported |downloaded |created the owner|granted |changed .*'s role|revoked |updated (profit|the report)|migrated )/;
+const NOTIF_SKIP = /^(signed (in|out)\b|exported |downloaded |created the owner|granted |changed .*'s role|revoked |updated (profit|the report)|(recorded|updated|deleted) the \S+ profit handover|migrated )/;
 const NOTIF_MAX = 500;
 const NOTIF_ROLES = ['admin', 'manager'];
 let notifRead = { before: '', ids: [] }; // this person's read state, saved per person so it follows them across devices
@@ -1908,9 +1929,9 @@ function _flushWrites(){
 const MIRROR_PREFIX = 'greyroom-mirror:';
 const OUTBOX_KEY = 'greyroom-outbox';
 const LIVE_SYNC_INTERVAL_MS = 120000;
-const LIST_KEYS = ['greyroom:pending', 'greyroom:confirmed', 'greyroom:expenses', 'greyroom:handovers', 'greyroom:notifications'];
-const listGet = { 'greyroom:notifications': () => notifications, 'greyroom:pending': () => pending, 'greyroom:confirmed': () => confirmed, 'greyroom:expenses': () => expenses, 'greyroom:handovers': () => handovers };
-const listSet = { 'greyroom:notifications': v => { notifications = v; }, 'greyroom:pending': v => { pending = v; }, 'greyroom:confirmed': v => { confirmed = v; }, 'greyroom:expenses': v => { normalizeExpenseCategories(v); expenses = v; }, 'greyroom:handovers': v => { handovers = v; } };
+const LIST_KEYS = ['greyroom:pending', 'greyroom:confirmed', 'greyroom:expenses', 'greyroom:handovers', 'greyroom:profit-payouts', 'greyroom:notifications'];
+const listGet = { 'greyroom:notifications': () => notifications, 'greyroom:pending': () => pending, 'greyroom:confirmed': () => confirmed, 'greyroom:expenses': () => expenses, 'greyroom:handovers': () => handovers, 'greyroom:profit-payouts': () => profitPayouts };
+const listSet = { 'greyroom:notifications': v => { notifications = v; }, 'greyroom:pending': v => { pending = v; }, 'greyroom:confirmed': v => { confirmed = v; }, 'greyroom:expenses': v => { normalizeExpenseCategories(v); expenses = v; }, 'greyroom:handovers': v => { handovers = v; }, 'greyroom:profit-payouts': v => { profitPayouts = v; } };
 let lastServerIds = {};   // key -> Set of record ids last seen on the server (lets us tell "deleted elsewhere" from "added here")
 let _pulling = false;
 let _liveSyncTimer = null;
@@ -2473,6 +2494,7 @@ async function loadData(){
 
   const handRes = await storageGet('greyroom:handovers');
   handovers = handRes && handRes.value ? JSON.parse(handRes.value) : [];
+  { const r = await storageGet('greyroom:profit-payouts'); profitPayouts = parseList(r && r.value); }
 
   try{ const rnRes = await storageGet('greyroom:report-notes'); reportNotes = rnRes && rnRes.value ? JSON.parse(rnRes.value) : {}; }catch(e){ reportNotes = {}; }
   try{ const psRes = await storageGet('greyroom:profit-shares'); profitShares = psRes && psRes.value ? JSON.parse(psRes.value) : []; }catch(e){ profitShares = []; }
@@ -2674,6 +2696,7 @@ function saveConfirmed(){
 }
 function saveExpenses(){ return saveListMerged('greyroom:expenses'); }
 function saveHandovers(){ return saveListMerged('greyroom:handovers'); }
+function savePayouts(){ return saveListMerged('greyroom:profit-payouts'); }
 function saveHistoricalAnalysis(){ storageSet('greyroom:historical-analysis', JSON.stringify(historicalAnalysis)); return Promise.resolve(); }
 function saveProperties(){ storageSet('greyroom:properties', JSON.stringify(properties)); return Promise.resolve(); }
 function saveAccessList(){ storageSet('greyroom:access-list', JSON.stringify(accessList)); return Promise.resolve(); }
@@ -5372,12 +5395,26 @@ function buildMonthlyReportSections(r){
       note: BUDGET_TYPES.filter(t => items.some(x => x[1] === t)).map(t => `${t}: BDT ${n(sumOf(t))}.`).join(' ') + " Estimates only; not included in this month's expense or profit." });
   }
 
-  // 6. Profit Handover
   const shares = ((profitShares && profitShares.length) ? profitShares : DEFAULT_PROFIT_SHARES).filter(x => x && x.name);
   const pctSum = shares.reduce((s, x) => s + (Number(x.pct) || 0), 0);
   const p2 = v => (Number(v) || 0).toFixed(2) + '%';
   const shRows = shares.map(x => [x.name, p2(x.pct), neg(r.tot.revenue), neg(r.tot.revenue * (Number(x.pct) || 0) / 100)]);
   if(shares.length && Math.abs(pctSum - 100) > 0.001) shRows.push([pctSum < 100 ? 'Not allocated' : 'Over-allocated', p2(100 - pctSum), neg(r.tot.revenue), neg(r.tot.revenue * (100 - pctSum) / 100)]);
+  // Handover Amount: what each partner has actually received for this period's profit.
+  // Months before December'26 had no such record, so they show it only when something was entered.
+  const [hoA, hoB] = mrMonthsInRange(r.from, r.to);
+  const paid = profitPayouts.filter(h => { const o = monthOrdinal(h.forMonth); return o >= hoA && o <= hoB; })
+    .sort((a, c) => String(a.date).localeCompare(String(c.date)));
+  if(paid.length || hoB >= monthOrdinal("December'26")){
+    const names = [...new Set([...shares.map(x => x.name), ...paid.map(h => h.partner)])];
+    sec.push({ group: 'Handover Amount:', headers: ['Partner', 'Handed over', 'Date', 'Source of fund', 'Amount (BDT)'], num: [4],
+      rows: names.flatMap(nm => { const mine = paid.filter(h => h.partner === nm);
+        return mine.length ? mine.map(h => [nm, 'Yes', fmtDate(h.date), h.gateway, n(h.amount)]) : [[nm, 'No', '—', '—', '—']]; }),
+      foot: ['Total', '', '', '', n(paid.reduce((t, h) => t + Number(h.amount), 0))],
+      note: paid.length ? 'Taken from the source of fund on the date shown, so it appears as a debit in that account\'s statement. Not counted as expense.' : '' });
+  }
+
+  // 6. Profit Handover
   sec.push({ group: 'Profit Handover:', headers: ['Partner', 'Share', 'Net profit', 'Handover (BDT)'], narrow: true, num: [1, 2, 3], boldCol: 3,
     rows: shRows, foot: ['Total', '100.00%', '', neg(r.tot.revenue)] });
   const hh = mrHandoverHistory(r.to), cut = (v, x) => v * (Number(x.pct) || 0) / 100;
@@ -5530,6 +5567,76 @@ async function mrSaveBudget(){
   } finally { btn.disabled = false; }
 }
 
+// ---- Handover Amount: who was paid, how much, and from which account ----
+let _mrPayEdit = null, _mrPayDel = null, _mrPayMonth = '';
+function mrPayoutMonth(){ return _mrLast ? WR_MONTHS[_mrLast.r.to.getMonth()] + "'" + String(_mrLast.r.to.getFullYear()).slice(2) : ''; }
+function mrPayToggle(){ const yes = document.getElementById('mrPayDone').value === 'yes'; document.querySelectorAll('.mr-pay-yes').forEach(el => { el.style.display = yes ? (el.querySelector('button') ? 'flex' : '') : 'none'; }); }
+function mrPayReset(){
+  _mrPayEdit = null;
+  document.getElementById('mrPayDone').value = 'no';
+  document.getElementById('mrPayAmount').value = '';
+  document.getElementById('mrPayDate').value = todayStr();
+  document.getElementById('mrPaySave').textContent = 'Save handover';
+  document.getElementById('mrPayCancel').style.display = 'none';
+  document.getElementById('mrPayStatus').textContent = '';
+  mrPayToggle();
+}
+function renderPayoutEditor(){
+  const list = document.getElementById('mrPayList'), mk = mrPayoutMonth(); if(!list || !mk) return;
+  const n = v => Math.round(v).toLocaleString('en-IN');
+  document.getElementById('mrPayMonth').textContent = mk;
+  document.getElementById('mrPayForm').style.display = isViewer ? 'none' : '';
+  const shares = ((profitShares && profitShares.length) ? profitShares : DEFAULT_PROFIT_SHARES).filter(x => x && x.name);
+  const mine = profitPayouts.filter(h => h.forMonth === mk).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const names = [...new Set([...shares.map(x => x.name), ...mine.map(h => h.partner)])];
+  const fill = (id, opts) => { const el = document.getElementById(id), v = el.value; el.innerHTML = opts.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join(''); if(opts.includes(v)) el.value = v; };
+  fill('mrPayTo', names); fill('mrPayFrom', ['Saif Bkash', 'Sajib Bkash', ...FIXED_GATEWAYS.filter(g => !/^(Saif|Sajib) Bkash$/.test(g))]);
+  if(_mrPayMonth !== mk){ _mrPayMonth = mk; mrPayReset(); }
+  mrPayToggle();
+  list.innerHTML = mine.length ? mine.map(h => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--c-line,rgba(128,128,128,.3));">
+      <span style="flex:1 1 220px;"><b>${escapeHtml(h.partner)}</b>: BDT ${n(h.amount)} from ${escapeHtml(h.gateway)}, ${escapeHtml(fmtDate(h.date))}</span>
+      ${isViewer ? '' : `<button class="btn-ghost" style="margin:0;padding:5px 10px;" onclick="mrEditPayout('${escapeHtml(h.id)}')">Edit</button>
+      <button class="btn-ghost" style="margin:0;padding:5px 10px;" onclick="mrDeletePayout('${escapeHtml(h.id)}')">${_mrPayDel === h.id ? 'Confirm delete' : 'Delete'}</button>`}
+    </div>`).join('') : `<div style="font-size:12px;color:var(--c-muted2);">No handover recorded for ${escapeHtml(mk)} yet.</div>`;
+}
+function mrEditPayout(id){
+  const h = profitPayouts.find(x => x.id === id); if(!h || isViewer) return;
+  _mrPayEdit = id; _mrPayDel = null; renderPayoutEditor();
+  document.getElementById('mrPayDone').value = 'yes';
+  document.getElementById('mrPayTo').value = h.partner; document.getElementById('mrPayFrom').value = h.gateway;
+  document.getElementById('mrPayAmount').value = Number(h.amount).toLocaleString('en-IN'); document.getElementById('mrPayDate').value = h.date;
+  document.getElementById('mrPaySave').textContent = 'Update handover'; document.getElementById('mrPayCancel').style.display = '';
+  document.getElementById('mrPayStatus').textContent = ''; mrPayToggle();
+}
+function mrDeletePayout(id){
+  if(isViewer || managerBlocked()) return;
+  if(_mrPayDel !== id){ _mrPayDel = id; renderPayoutEditor(); return; }
+  const h = profitPayouts.find(x => x.id === id); _mrPayDel = null; if(!h) return;
+  profitPayouts = profitPayouts.filter(x => x.id !== id);
+  if(_mrPayEdit === id) mrPayReset();
+  savePayouts(); logActivity(`deleted the ${h.forMonth} profit handover to ${h.partner} (BDT ${Math.round(h.amount).toLocaleString('en-IN')} from ${h.gateway})`);
+  renderMonthlyReport(); renderStatement();
+  document.getElementById('mrPayStatus').textContent = 'Handover deleted.';
+}
+function mrSavePayout(){
+  if(isViewer || !_mrLast){ showToast('View-only access'); return; }
+  if(managerBlocked()) return;
+  const val = id => document.getElementById(id).value, st = document.getElementById('mrPayStatus');
+  const amount = budgetNumber(val('mrPayAmount')), date = val('mrPayDate'), partner = val('mrPayTo'), gateway = val('mrPayFrom'), forMonth = mrPayoutMonth();
+  if(!Number.isFinite(amount) || amount <= 0){ st.textContent = 'Write the handover amount.'; return; }
+  if(!wrParse(date)){ st.textContent = 'Pick the date of the handover.'; return; }
+  if(monthOrdinal(payoutMonth({ date })) < monthOrdinal(STATEMENT_START_MONTH)){ st.textContent = `Statements start from ${STATEMENT_START_MONTH}. Pick a date from then on.`; return; }
+  const now = new Date().toISOString(), old = _mrPayEdit && profitPayouts.find(x => x.id === _mrPayEdit);
+  if(old) Object.assign(old, { partner, amount, gateway, date, editedAt: now });
+  else profitPayouts = [...profitPayouts, { id: uid(), forMonth, month: forMonth, partner, amount, gateway, date, addedBy: session ? session.name : '', addedAt: now }];
+  savePayouts();
+  const txt = `BDT ${Math.round(amount).toLocaleString('en-IN')}`;
+  logActivity(`${old ? 'updated' : 'recorded'} the ${forMonth} profit handover to ${partner} (${txt} from ${gateway})`);
+  mrPayReset(); renderMonthlyReport(); renderStatement();
+  const acc = Object.keys(STATEMENT_ACCOUNTS).find(a => STATEMENT_ACCOUNTS[a].includes(gateway)), bal = computeStatement(acc, 'all').closing;
+  st.textContent = `Saved: ${txt} to ${partner} from ${gateway}. ${acc === 'Tanim bhaiya' ? 'Tanim Sir' : acc} balance is now BDT ${Math.round(bal).toLocaleString('en-IN')}.` + (bal < 0 ? ' This is below zero, so check the amount and the source of fund.' : '');
+}
+
 function renderShareEditor(){
   const box = document.getElementById('mrShareRows'); if(!box) return;
   const ro = isViewer;
@@ -5575,6 +5682,7 @@ function renderMonthlyReport(){
   _mrLast = { r, sections, title: 'Greyroom Sales Report ' + titleSub, titleSub, period };
   renderShareEditor();
   renderBudgetEditor();
+  renderPayoutEditor();
   paper.innerHTML = monthlyReportHtml(_mrLast);
   mrFillNotesBox();
 }
@@ -5636,6 +5744,7 @@ const MR_PDF = { W: 646, H: 792, strip: 34, left: 62.8, right: 28.8, top: 72, bo
 function mrPdfTab(group){
   if(/^Balance Calculation/.test(group)) return 'Statement';
   if(/^Estimated Expense Budget/.test(group)) return 'Budget';
+  if(/^Handover Amount/.test(group)) return 'Profit Handover';
   if(/^(Note|Achievement):/.test(group)) return 'Notes';
   return group.replace(/:$/, '');
 }
@@ -6444,6 +6553,7 @@ function monthOrdinal(label){
   const i = months.indexOf(label);
   return i === -1 ? Infinity : 100000 + i; // unrecognised labels fall back to tab order
 }
+function payoutMonth(h){ const d = wrParse(h.date); return d ? WR_MONTHS[d.getMonth()] + "'" + String(d.getFullYear()).slice(2) : h.forMonth; }
 function computeStatement(account, period){
   const gws = STATEMENT_ACCOUNTS[account] || [account];
   const startOrd = monthOrdinal(STATEMENT_START_MONTH);
@@ -6473,6 +6583,12 @@ function computeStatement(account, period){
       particulars: `${isInvestment(e) ? 'Investment' : (isStatementOnly(e) ? 'Personal' : 'Expense')} — ${e.item || e.category || 'Expense'}${qty}${e.category && e.item && e.item !== e.category ? ' (' + e.category + ')' : ''}`, via: e.gateway,
       property: e.property || '', debit: amt, credit: 0
     });
+  });
+  // Profit handed over leaves the account it was paid from, in the month it was paid.
+  profitPayouts.forEach(h => {
+    const month = payoutMonth(h);
+    if(!gws.includes(h.gateway) || !inScope(month) || !(Number(h.amount) > 0)) return;
+    txns.push({ month, mi: monthIdx(month), date: h.date, kind: 'debit', handover: true, particulars: `Handover — ${h.partner} (${h.forMonth} profit)`, via: h.gateway, property: '', debit: Number(h.amount), credit: 0 });
   });
   // Month first, then date (undated entries sit at the end of their month), credits before debits on the same day.
   txns.sort((a,b) => (a.mi - b.mi) || (a.date || '9999').localeCompare(b.date || '9999') || (a.kind === b.kind ? 0 : a.kind === 'credit' ? -1 : 1));
@@ -6539,7 +6655,7 @@ function renderStatement(){
   document.getElementById('stmtKpis').innerHTML = [
     { label: 'Opening balance', value: fmt(st.opening), sub: (period === 'month' && monthOrdinal(currentMonth) > monthOrdinal(STATEMENT_START_MONTH)) ? 'Carried from previous month' : (st.openingRemarks || `Fresh start · ${STATEMENT_START_MONTH}`) },
     { label: 'Total credit (in)', value: fmt(st.totalCredit), sub: `${st.rows.filter(r => r.credit).length} booking(s)` },
-    { label: 'Total debit (out)', value: fmt(st.totalDebit), sub: `${st.rows.filter(r => r.debit).length} expense(s)` },
+    { label: 'Total debit (out)', value: fmt(st.totalDebit), sub: `${st.rows.filter(r => r.debit && !r.handover).length} expense(s)` + (st.rows.some(r => r.handover) ? `, ${st.rows.filter(r => r.handover).length} handover(s)` : '') },
     { label: 'Closing balance', value: fmt(st.closing), sub: `${gateway} · ${periodLabel}`, color: balColor(st.closing) }
   ].map(k => `<div class="kpi-card"><div class="kpi-label">${k.label}</div><div class="kpi-value"${k.color ? ` style="color:${k.color};"` : ''}>BDT ${k.value}</div><div class="kpi-sub">${escapeHtml(k.sub)}</div></div>`).join('');
 
@@ -7267,7 +7383,7 @@ function downloadBackup(){
       savedAt: new Date().toISOString(),
       savedBy: session ? session.name : '',
       months, currentMonth, properties,
-      confirmed, pending, expenses, handovers,
+      confirmed, pending, expenses, handovers, profitPayouts,
       historicalAnalysis, accessList, expenseBudgets
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -7310,6 +7426,7 @@ async function handleRestore(event){
     const p = mergeById(pending, data.pending);       pending   = p.merged;
     const e2 = mergeById(expenses, data.expenses);    expenses  = e2.merged;
     const h = mergeById(handovers, data.handovers);   handovers = h.merged;
+    const po = mergeById(profitPayouts, data.profitPayouts); profitPayouts = po.merged;
 
     const newMonths = (data.months || []).map(normalizeMonthLabel).filter(m => m && !months.includes(m));
     if(newMonths.length) months = [...months, ...newMonths];
@@ -7328,13 +7445,13 @@ async function handleRestore(event){
       await storageSet('greyroom:expense-budgets', JSON.stringify(expenseBudgets));
     }
 
-    await saveConfirmed(); await savePending(); await saveExpenses(); await saveHandovers();
+    await saveConfirmed(); await savePending(); await saveExpenses(); await saveHandovers(); if(po.added) await savePayouts();
     if(newMonths.length) await saveMonths();
     if(newProps.length) await saveProperties();
 
     renderProperties(); renderMonthBar(); refreshAllTabsForMonth();
 
-    statusEl.textContent = `Restored: ${c.added} confirmed, ${p.added} pending, ${e2.added} expense(s), ${h.added} handover(s), ${newMonths.length} month(s), ${newProps.length} propert${newProps.length===1?'y':'ies'} added. Nothing was deleted.`;
+    statusEl.textContent = `Restored: ${c.added} confirmed, ${p.added} pending, ${e2.added} expense(s), ${h.added} handover(s), ${po.added} profit handover(s), ${newMonths.length} month(s), ${newProps.length} propert${newProps.length===1?'y':'ies'} added. Nothing was deleted.`;
     showToast('Backup restored');
     logActivity(`restored from a backup file (${c.added} confirmed, ${e2.added} expenses added)`);
   }catch(err){
