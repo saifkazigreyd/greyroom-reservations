@@ -5160,6 +5160,24 @@ async function mrSvgToPng(svg){
   return new Uint8Array(await blob.arrayBuffer());
 }
 
+// Estimated expense budget by month (BDT). A month's budget is shown in the Monthly Report of the
+// month before it, just above the profit share. Add the next month here when its budget is ready.
+const EXPENSE_BUDGETS = {
+  "January'27": [
+    ['Electric bill', 'Variable', 80000],
+    ['Service charge', 'Fixed', 60000],
+    ['Purchase / Supplies', 'Variable', 50000],
+    ['F7 rent', 'Fixed', 45000],
+    ['Salary', 'Fixed', 40000],
+    ['Booking.com commission', 'Based on reservation amount', 15000],
+    ['Gas bill', 'Variable', 10000],
+    ['Net bill', 'Fixed', 5000],
+    ['Maintenance', 'Variable', 5000],
+    ['Transport', 'Variable', 3000],
+    ['Wash', 'Variable', 1000]
+  ]
+};
+
 // Builds every section as { group?, title?, headers, rows, foot?, narrow?, note? } so the screen,
 // Word and Excel versions all come from the same numbers.
 const DEFAULT_PROFIT_SHARES = [{ name: 'Tomal Sir', pct: 65 }, { name: 'Tanim Sir', pct: 35 }];
@@ -5322,6 +5340,17 @@ function buildMonthlyReportSections(r){
         ...L.rows.map(t => [t.date ? fmtDate(t.date) : t.month, t.particulars, t.via || '', t.property || '', ...ux(t.usd ? fmtUsd2(t.usd) : '—', t.usd ? String(t.rate) : '—'), dash(t.debit), dash(t.credit), neg(t.balance)])],
       foot: ['', 'Total / Closing balance', '', '', ...ux(fmtUsd2(stmtUsdTotal(L.rows)), ''), n(debit), n(credit), neg(L.opening + credit - debit)] });
   });
+
+  // Estimated budget for the month after the report's month
+  const nextM = new Date(r.to.getFullYear(), r.to.getMonth() + 1, 1), nextOrd = nextM.getFullYear() * 12 + nextM.getMonth();
+  const budgetMonth = Object.keys(EXPENSE_BUDGETS).find(k => monthOrdinal(k) === nextOrd);
+  if(budgetMonth){
+    const items = EXPENSE_BUDGETS[budgetMonth], sumOf = t => items.reduce((a, x) => a + (!t || x[1] === t ? x[2] : 0), 0);
+    sec.push({ group: `Estimated Expense Budget — ${budgetMonth}`, headers: ['S/L', 'Expense Item', 'Type', 'Estimated Amount (BDT)'], num: [3],
+      rows: items.map((x, i) => [String(i + 1), x[0], x[1], n(x[2])]),
+      foot: ['', 'Total Estimated Expense', '', n(sumOf())],
+      note: `Fixed: BDT ${n(sumOf('Fixed'))}. Variable: BDT ${n(sumOf('Variable'))}. Booking.com commission: BDT ${n(sumOf('Based on reservation amount'))}. Estimates only; not included in this month's expense or profit.` });
+  }
 
   // 6. Profit Handover
   const shares = ((profitShares && profitShares.length) ? profitShares : DEFAULT_PROFIT_SHARES).filter(x => x && x.name);
