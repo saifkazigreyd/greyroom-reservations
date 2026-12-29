@@ -5729,11 +5729,25 @@ async function buildMonthlyReportPdf(m, A){
     const total = sec.narrow ? 335 : full, num = new Set(sec.num || []), L = layout(sec, total, (sec.pl || sec.small) ? 10 : 11);
     const n = sec.rows.length, body = [...sec.rows, ...[sec.foot, sec.foot2].filter(Boolean)].map(r => r.map(v => String(v ?? '')));
     if(n <= 14 && !sec.group && !sec.title) room(need(sec));
+    // One band per row and one set of lines per page (not a box around every cell) keeps pages quick to draw.
+    const xs = [left]; L.out.forEach(w => xs.push(xs[xs.length - 1] + w));
+    let ys = [];
+    const rowTop = d => {
+      if(d.column.index !== 0) return;
+      ys.push(d.cell.y, d.cell.y + d.row.height);
+      if(d.section === 'body' && d.row.index < n && d.row.index % 2 === 0){ doc.setFillColor('#f2f2f2'); doc.rect(left, d.cell.y, total, d.row.height, 'F'); }
+    };
+    const grid = () => {
+      if(!ys.length) return;
+      const u = [...new Set(ys.map(v => v.toFixed(2)))].map(Number), a = Math.min(...u), z = Math.max(...u); ys = [];
+      doc.setDrawColor('#000000'); doc.setLineWidth(0.5);
+      u.forEach(v => doc.line(left, v, left + total, v)); xs.forEach(x => doc.line(x, a, x, z));
+    };
     doc.autoTable({
-      head: [sec.headers.map(String)], body, startY: y, tableWidth: total, theme: 'grid', showHead: 'everyPage', rowPageBreak: 'avoid',
+      head: [sec.headers.map(String)], body, startY: y, tableWidth: total, theme: 'plain', showHead: 'everyPage', rowPageBreak: 'avoid',
       margin: { left, right: W - left - total, top, bottom },
-      styles: { font: 'Outfit', fontStyle: 'normal', fontSize: L.pt, textColor: '#000000', fillColor: false, lineColor: '#000000', lineWidth: 0.5, cellPadding: { top: 1, bottom: 1.6, left: L.PAD, right: L.PAD }, valign: 'top', overflow: 'linebreak' },
-      headStyles: { fontStyle: 'bold', fillColor: false, textColor: '#000000', lineColor: '#000000', lineWidth: 0.5 },
+      styles: { font: 'Outfit', fontStyle: 'normal', fontSize: L.pt, textColor: '#000000', fillColor: false, lineWidth: 0, cellPadding: { top: 1, bottom: 1.6, left: L.PAD, right: L.PAD }, valign: 'top', overflow: 'linebreak' },
+      headStyles: { fontStyle: 'bold', fillColor: false, textColor: '#000000' },
       alternateRowStyles: { fillColor: false },
       columnStyles: Object.fromEntries(L.out.map((w, i) => [i, { cellWidth: w }])),
       didParseCell: d => {
@@ -5741,11 +5755,11 @@ async function buildMonthlyReportPdf(m, A){
         st.halign = num.has(i) ? 'right' : 'left';
         if(d.section !== 'body') return;
         if(d.row.index >= n || i === 0 || i === sec.boldCol) st.fontStyle = 'bold';
-        if(d.row.index < n && d.row.index % 2 === 0) st.fillColor = '#f2f2f2';
         if(t === 'Within target') st.textColor = '#1d7a3a';
         if(t === 'Not in target') st.textColor = '#b3261e';
         if(!latin(t)){ d.cell._pic = picture(t, L.pt, st.fontStyle === 'bold', '#000', L.out[i] - 2 * L.PAD); d.cell.text = ['']; st.minCellHeight = d.cell._pic.h + 3; }
       },
+      willDrawCell: rowTop, didDrawPage: grid,
       didDrawCell: d => { const q = d.cell._pic; if(q) doc.addImage(q.data, 'PNG', d.cell.x + L.PAD, d.cell.y + 1, q.w, q.h); }
     });
     y = doc.lastAutoTable.finalY + 5;
@@ -5802,10 +5816,8 @@ async function buildMonthlyReportPdf(m, A){
   // Section tab, logo, watermark and buttons on every other page
   for(let p = 2; p <= last; p++){
     doc.setPage(p);
+    const ops = doc.internal.pages[p], before = ops.length;
     let k = tabs.length - 1; while(k > 0 && tabs[k].page > p) k--;
-    doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.08 }));
-    doc.addImage(A.logo, 'PNG', left + full / 2 - 180, H / 2 - logoH(360) / 2, 360, logoH(360), 'logo');
-    doc.restoreGraphicsState();
     doc.addImage(A.logo, 'PNG', W - right - 66, 16, 66, logoH(66), 'logo');
     const ty = 20 + k * (slot + 5);
     doc.setFillColor(tags[k % tags.length]); doc.roundedRect(-8, ty, strip + 4, tabH, 6, 6, 'F');
@@ -5819,6 +5831,11 @@ async function buildMonthlyReportPdf(m, A){
     button(W / 2 - 150, 'Previous', p - 1, true); button(W / 2 - 48, 'Index', 1, false);
     if(p < last) button(W / 2 + 54, 'Next', p + 1, true);
     font(9, false, '#5f6770'); doc.text(`Page ${p} of ${last}`, W - right, H - 33.5, { align: 'right' });
+    // Tab, logo and buttons go to the start of the page, so they appear at once; the watermark stays on top.
+    ops.unshift('q', ...ops.splice(before), 'Q');
+    doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.08 }));
+    doc.addImage(A.logo, 'PNG', left + full / 2 - 180, H / 2 - logoH(360) / 2, 360, logoH(360), 'logo');
+    doc.restoreGraphicsState();
   }
   doc.setPage(1);
   doc.outline.add(null, 'Index', { pageNumber: 1 }); tabs.forEach(t => doc.outline.add(null, t.name, { pageNumber: t.page }));
