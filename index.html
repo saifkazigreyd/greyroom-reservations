@@ -1138,7 +1138,8 @@
         <div style="min-width:110px;"><label>Expense target (% of sales)</label><input id="mrTarget" type="number" min="1" max="100" value="40" onchange="renderMonthlyReport()"></div>
       </div>
       <div class="mr-actions">
-        <button class="btn" onclick="printMonthlyReport()">Print / Save PDF</button>
+        <button class="btn" id="mrPdfBtn" onclick="exportMonthlyReportPdf()">Download PDF (with index)</button>
+        <button class="btn-ghost" onclick="printMonthlyReport()">Print</button>
         <button class="btn-ghost" onclick="exportMonthlyReportWord()">Download Word (.docx)</button>
         <button class="btn-ghost" onclick="exportMonthlyReportExcel()">Download Excel (.xlsx)</button>
       </div>
@@ -5625,6 +5626,205 @@ function printMonthlyReport(){
   const old = document.title; document.title = mrFileBase();
   window.print();
   setTimeout(() => { document.title = old; }, 500);
+}
+// ---- PDF with an index page ----
+// Page 1 is a key rack: one key tag per section, each a link. Inside, a page shows only its own
+// section's tab on the left, the logo, a light watermark and Previous / Index / Next buttons.
+// Text sizes and tables follow the Word report. Fonts and logo are files in assets/.
+const MR_PDF = { W: 646, H: 792, strip: 34, left: 62.8, right: 28.8, top: 72, bottom: 72, green: '#0f4c4a', ink: '#12302f',
+  tags: ['#ffb84d', '#ff8066', '#9cc9f0', '#8fd6c4', '#9cc9f0', '#ffb84d', '#ff8066', '#8fd6c4'] };
+function mrPdfTab(group){
+  if(/^Balance Calculation/.test(group)) return 'Statement';
+  if(/^Estimated Expense Budget/.test(group)) return 'Budget';
+  if(/^(Note|Achievement):/.test(group)) return 'Notes';
+  return group.replace(/:$/, '');
+}
+let _mrPdfAssets = null;
+function mrPdfAssets(){
+  if(_mrPdfAssets) return _mrPdfAssets;
+  const get = async f => {
+    const res = await fetch('assets/' + f); if(!res.ok) throw new Error(f);
+    const blob = await res.blob();
+    return new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(fr.result.split(',')[1]); fr.onerror = bad; fr.readAsDataURL(blob); });
+  };
+  _mrPdfAssets = Promise.all(['Outfit-Regular.ttf', 'Outfit-Bold.ttf', 'greyroom-logo.png', 'greyroom-logo-white.png'].map(get))
+    .then(([regular, bold, logo, white]) => ({ regular, bold, logo, white }));
+  _mrPdfAssets.catch(() => { _mrPdfAssets = null; });
+  return _mrPdfAssets;
+}
+async function exportMonthlyReportPdf(){
+  renderMonthlyReport(); if(!_mrLast) return;
+  const status = document.getElementById('mrStatus'), btn = document.getElementById('mrPdfBtn');
+  if(!window.jspdf){ status.textContent = 'The PDF library did not load — check the internet connection and reload the page.'; return; }
+  status.textContent = 'Building PDF…'; btn.disabled = true;
+  try{
+    const doc = await buildMonthlyReportPdf(_mrLast, await mrPdfAssets());
+    doc.save(mrFileBase() + '.pdf');
+    status.textContent = 'PDF downloaded.';
+  }catch(e){ console.error(e); status.textContent = 'Could not build the PDF — check the internet connection and try again.'; }
+  btn.disabled = false;
+}
+async function buildMonthlyReportPdf(m, A){
+  const { W, H, strip, left, right, top, bottom, green, ink, tags } = MR_PDF, full = W - left - right;
+  const doc = new window.jspdf.jsPDF({ unit: 'pt', format: [W, H], compress: true });
+  [['Regular', 'normal', A.regular], ['Bold', 'bold', A.bold]].forEach(([f, st, data]) => { doc.addFileToVFS(`Outfit-${f}.ttf`, data); doc.addFont(`Outfit-${f}.ttf`, 'Outfit', st); });
+  const font = (pt, bold, color) => { doc.setFont('Outfit', bold ? 'bold' : 'normal'); doc.setFontSize(pt); doc.setTextColor(color || '#000000'); };
+  // Outfit has Latin letters only. Other text (e.g. a guest name in Bangla) is drawn by the browser and placed as a picture.
+  const latin = t => /^[\u0000-\u00ff\u2010-\u2026\u20ac\s]*$/.test(t);
+  const picture = (t, pt, bold, color, maxW) => {
+    const c = document.createElement('canvas'), z = 4, f = `${bold ? 700 : 400} ${pt * z}px Outfit, 'Noto Sans Bengali', 'Hind Siliguri', sans-serif`;
+    let g = c.getContext('2d'); g.font = f;
+    const lines = []; let cur = '';
+    t.split(/\s+/).forEach(w => { const x = cur ? cur + ' ' + w : w; if(cur && g.measureText(x).width / z > maxW){ lines.push(cur); cur = w; } else cur = x; }); lines.push(cur);
+    const lh = pt * 1.35, w = Math.min(maxW, Math.max(...lines.map(l => g.measureText(l).width / z)) + 1);
+    c.width = Math.ceil(w * z); c.height = Math.ceil(lh * lines.length * z);
+    g = c.getContext('2d'); g.font = f; g.fillStyle = color || '#000'; g.textBaseline = 'middle';
+    lines.forEach((l, i) => g.fillText(l, 0, (i + 0.5) * lh * z));
+    return { data: c.toDataURL('image/png'), w, h: lh * lines.length };
+  };
+  const tabs = [];   // { name, page }
+  let y = top;
+  const newPage = () => { doc.addPage([W, H]); y = top; };
+  const room = h => { if(y + h > H - bottom) newPage(); };
+  const para = (t, pt, bold, color, x, w, gap) => {
+    if(!latin(t)){ const q = picture(t, pt, bold, color, w); room(q.h); doc.addImage(q.data, 'PNG', x, y, q.w, q.h); y += q.h + gap; return; }
+    font(pt, bold, color);
+    doc.splitTextToSize(t, w).forEach(l => { room(pt * 1.3); font(pt, bold, color); doc.text(l, x, y + pt); y += pt * 1.3; });
+    y += gap;
+  };
+  const H1 = ['Financials', 'Statistics'], H3 = ['Note:', 'Achievement:'];
+  // A heading moves to the next page together with a short table (up to 14 rows), so it never stands alone.
+  const need = sec => sec.rows && sec.rows.length && sec.rows.length <= 14 ? (sec.rows.length + 3) * ((sec.pl || sec.small) ? 10 : 11) * 1.35 + (sec.group && sec.title ? 40 : 0) + (sec.note ? 26 : 0) : 60;
+  const head = (t, pt, h) => { if(y > top) y += pt >= 18 ? 14 : 10; room(pt * 1.3 + h); para(t, pt, true, '#000000', left, full, 4); };
+
+  // Column widths: every column gets room for its longest word (numbers and dates: the whole value).
+  // A table that does not fit gets smaller text, half a point at a time.
+  const layout = (sec, total, basePt) => {
+    const num = new Set(sec.num || []), PAD = 3.2, unit = {};
+    const tw = (t, b) => { const k = (b ? 'b' : 'n') + t; if(unit[k] === undefined){ font(10, b); unit[k] = doc.getTextWidth(t) / 10; } return unit[k]; };
+    const all = [{ c: sec.headers, b: true, h: true }, ...sec.rows.map(c => ({ c })), ...[sec.foot, sec.foot2].filter(Boolean).map(c => ({ c, b: true }))];
+    const cols = sec.headers.map((_, i) => {
+      let min = 0, whole = 0;
+      all.forEach(r => {
+        const t = String(r.c[i] ?? '').trim(); if(!t) return;
+        const b = !!r.b || i === 0 || i === sec.boldCol, w = tw(t, b);
+        const keep = !r.h && (num.has(i) || /^\d{1,2} [A-Z][a-z]{2} \d{4}$/.test(t));
+        min = Math.max(min, keep ? w : Math.max(...t.split(/\s+/).map(x => tw(x, b)))); whole = Math.max(whole, w);
+      });
+      return { min, whole };
+    });
+    const sum = a => a.reduce((x, z) => x + z, 0), at = pt => cols.map(c => Math.max(c.min * pt, pt / 2) + 2 * PAD + 1);
+    let pt = basePt, out = at(pt);
+    while(sum(out) > total && pt > 5){ pt -= 0.5; out = at(pt); }
+    const extra = total - sum(out);
+    if(extra > 0){
+      const want = cols.map((c, i) => Math.max(0, c.whole * pt + 2 * PAD + 1 - out[i])), w = sum(want);
+      if(w > 0) out = out.map((x, i) => x + want[i] * Math.min(1, extra / w));
+      const rest = total - sum(out), base = sum(out); out = out.map(x => x + rest * x / base);
+    } else { const s = sum(out); out = out.map(x => x * total / s); }
+    return { pt, out, PAD };
+  };
+  const table = sec => {
+    if(!sec.rows.length){ para(sec.empty || 'Nothing in this period.', 11, false, '#555555', left, full, 4); return; }
+    const total = sec.narrow ? 335 : full, num = new Set(sec.num || []), L = layout(sec, total, (sec.pl || sec.small) ? 10 : 11);
+    const n = sec.rows.length, body = [...sec.rows, ...[sec.foot, sec.foot2].filter(Boolean)].map(r => r.map(v => String(v ?? '')));
+    if(n <= 14 && !sec.group && !sec.title) room(need(sec));
+    doc.autoTable({
+      head: [sec.headers.map(String)], body, startY: y, tableWidth: total, theme: 'grid', showHead: 'everyPage', rowPageBreak: 'avoid',
+      margin: { left, right: W - left - total, top, bottom },
+      styles: { font: 'Outfit', fontStyle: 'normal', fontSize: L.pt, textColor: '#000000', fillColor: false, lineColor: '#000000', lineWidth: 0.5, cellPadding: { top: 1, bottom: 1.6, left: L.PAD, right: L.PAD }, valign: 'top', overflow: 'linebreak' },
+      headStyles: { fontStyle: 'bold', fillColor: false, textColor: '#000000', lineColor: '#000000', lineWidth: 0.5 },
+      alternateRowStyles: { fillColor: false },
+      columnStyles: Object.fromEntries(L.out.map((w, i) => [i, { cellWidth: w }])),
+      didParseCell: d => {
+        const i = d.column.index, st = d.cell.styles, t = d.cell.raw;
+        st.halign = num.has(i) ? 'right' : 'left';
+        if(d.section !== 'body') return;
+        if(d.row.index >= n || i === 0 || i === sec.boldCol) st.fontStyle = 'bold';
+        if(d.row.index < n && d.row.index % 2 === 0) st.fillColor = '#f2f2f2';
+        if(t === 'Within target') st.textColor = '#1d7a3a';
+        if(t === 'Not in target') st.textColor = '#b3261e';
+        if(!latin(t)){ d.cell._pic = picture(t, L.pt, st.fontStyle === 'bold', '#000', L.out[i] - 2 * L.PAD); d.cell.text = ['']; st.minCellHeight = d.cell._pic.h + 3; }
+      },
+      didDrawCell: d => { const q = d.cell._pic; if(q) doc.addImage(q.data, 'PNG', d.cell.x + L.PAD, d.cell.y + 1, q.w, q.h); }
+    });
+    y = doc.lastAutoTable.finalY + 5;
+    if(sec.note) para(sec.note, 9, false, '#444444', left, full, 3);
+  };
+
+  for(const sec of m.sections){
+    const tab = sec.group ? mrPdfTab(sec.group) : (tabs.length ? null : 'Sales');
+    if(tab && !(tabs.length && tabs[tabs.length - 1].name === tab)){
+      newPage(); tabs.push({ name: tab, page: doc.getNumberOfPages() });
+      if(tab === 'Sales'){
+        font(24, true); doc.text('Greyroom Sales Report', left + full / 2, y + 22, { align: 'center' });
+        doc.text(m.titleSub, left + full / 2, y + 51, { align: 'center' }); y += 72;
+      }
+    }
+    if(sec.group) head(sec.group, H1.includes(sec.group) ? 24 : (H3.includes(sec.group) ? 12 : 18), need(sec));
+    if(sec.title) head(sec.title, (sec.caps || sec.small) ? 12 : 18, need(sec) - (sec.group ? 40 : 0));
+    if(sec.svg){
+      const z = mrSvgSize(sec.svg), h = full * z.h / z.w; y += 8; room(h);
+      doc.addImage(await mrSvgToPng(sec.svg), 'PNG', left, y, full, h); y += h + 8;
+    } else if(sec.bullets) sec.bullets.forEach(b => { room(18); font(12, false); doc.text('•', left + 6, y + 12); para(b, 12, false, '#000000', left + 18, full - 18, 4); });
+    else table(sec);
+  }
+
+  const last = doc.getNumberOfPages(), slot = (H - 40 - 5 * (tabs.length - 1)) / tabs.length, tabH = Math.min(slot, 112);
+  const go = (x, yy, w, h, page) => doc.link(x, yy, w, h, { pageNumber: page, magFactor: 'Fit' });
+  const logoH = w => w * 320 / 484;
+  const end = k => k + 1 < tabs.length ? tabs[k + 1].page - 1 : last;
+
+  // Index page
+  doc.setPage(1);
+  doc.setFillColor(green); doc.rect(0, 0, W, H, 'F');
+  doc.addImage(A.white, 'PNG', W / 2 - 75, 34, 150, logoH(150), 'logo-white');
+  font(28, true, '#ffffff'); doc.text('Sales Report', W / 2, 172, { align: 'center' });
+  font(16, false, '#ffd9a0'); doc.text(m.titleSub, W / 2, 196, { align: 'center' });
+  const perRow = 4, rowsN = Math.ceil(tabs.length / perRow);
+  for(let r = 0; r < rowsN; r++){
+    const items = tabs.slice(r * perRow, (r + 1) * perRow), Y = 238 + r * 270;
+    doc.setFillColor('#b9763f'); doc.roundedRect(34, Y, W - 68, 14, 5, 5, 'F');
+    items.forEach((t, q) => {
+      const k = r * perRow + q, x = W / 2 + (q - (items.length - 1) / 2) * 150, w = 62, y1 = Y + 56, y2 = Y + 230, c = 28;
+      doc.setFillColor('#e9c08f'); doc.circle(x, Y + 18, 6, 'F');
+      doc.setDrawColor('#e8e8e8'); doc.setLineWidth(3.5); doc.circle(x, Y + 37, 16, 'S');
+      doc.setFillColor(tags[k % tags.length]);
+      doc.lines([[c, -c], [2 * (w - c), 0], [c, c], [0, y2 - y1 - c - 10], [0, 6, -4, 10, -10, 10], [-2 * (w - 10), 0], [-6, 0, -10, -4, -10, -10]], x - w, y1 + c, [1, 1], 'F', true);
+      doc.setFillColor(green); doc.circle(x, y1 + 18, 7, 'F');
+      const words = t.name.split(' '); font(17, true, ink);
+      words.forEach((v, i) => doc.text(v, x, (y1 + y2) / 2 + 8 + (i - (words.length - 1) / 2) * 21, { align: 'center' }));
+      font(12, false, ink); doc.text(end(k) > t.page ? `Page ${t.page}–${end(k)}` : `Page ${t.page}`, x, y2 - 20, { align: 'center' });
+      go(x - w, Y + 18, 2 * w, y2 - Y - 18, t.page);
+    });
+  }
+
+  // Section tab, logo, watermark and buttons on every other page
+  for(let p = 2; p <= last; p++){
+    doc.setPage(p);
+    let k = tabs.length - 1; while(k > 0 && tabs[k].page > p) k--;
+    doc.saveGraphicsState(); doc.setGState(new doc.GState({ opacity: 0.08 }));
+    doc.addImage(A.logo, 'PNG', left + full / 2 - 180, H / 2 - logoH(360) / 2, 360, logoH(360), 'logo');
+    doc.restoreGraphicsState();
+    doc.addImage(A.logo, 'PNG', W - right - 66, 16, 66, logoH(66), 'logo');
+    const ty = 20 + k * (slot + 5);
+    doc.setFillColor(tags[k % tags.length]); doc.roundedRect(-8, ty, strip + 4, tabH, 6, 6, 'F');
+    font(12, true, ink); doc.setFontSize(Math.min(12, 12 * (tabH - 14) / doc.getTextWidth(tabs[k].name))); doc.text(tabs[k].name, 22, ty + tabH / 2 + doc.getTextWidth(tabs[k].name) / 2, { angle: 90 });
+    go(0, ty, strip - 4, tabH, tabs[k].page);
+    const button = (x, label, page, solid) => {
+      doc.setLineWidth(1); doc.setDrawColor(green); doc.setFillColor(solid ? green : '#ffffff'); doc.roundedRect(x, H - 50, 96, 26, 5, 5, 'FD');
+      font(10.5, true, solid ? '#ffffff' : green); doc.text(label, x + 48, H - 33.3, { align: 'center' });
+      go(x, H - 50, 96, 26, page);
+    };
+    button(W / 2 - 150, 'Previous', p - 1, true); button(W / 2 - 48, 'Index', 1, false);
+    if(p < last) button(W / 2 + 54, 'Next', p + 1, true);
+    font(9, false, '#5f6770'); doc.text(`Page ${p} of ${last}`, W - right, H - 33.5, { align: 'right' });
+  }
+  doc.setPage(1);
+  doc.outline.add(null, 'Index', { pageNumber: 1 }); tabs.forEach(t => doc.outline.add(null, t.name, { pageNumber: t.page }));
+  doc.setDisplayMode('fullpage', 'single', 'UseNone');
+  doc.setProperties({ title: m.title, creator: 'Greyroom Reservations' });
+  return doc;
 }
 // Word export builds a real .docx (via the docx library) laid out like the November'26 report:
 // US Letter, 1" top/bottom and 0.4" side margins (7.7" wide tables, as wide as the original's), Outfit font, 24pt title and
