@@ -1154,6 +1154,18 @@
           <span id="mrNoteStatus" style="font-size:11.5px;color:var(--c-muted2);align-self:center;"></span>
         </div>
       </details>
+      <details class="manage-props" id="mrBudgetBox" style="margin-top:14px;">
+        <summary>Estimated expense budget — <span id="mrBudgetMonth">next month</span></summary>
+        <div style="font-size:12px;color:var(--c-muted);margin:8px 0;">Expected expenses for the month after this report. Shown just above Profit Handover and saved for everyone. To write another month's budget, pick the month before it in the report above.</div>
+        <div id="mrBudgetRows"></div>
+        <div style="font-size:13px;font-weight:600;margin:8px 0;">Total: BDT <span id="mrBudgetTotal">0</span></div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;" id="mrBudgetActions">
+          <button class="btn-ghost" style="margin:0;" onclick="mrAddBudgetRow()">+ Add item</button>
+          <button class="btn-ghost" style="margin:0;" id="mrBudgetCopy" onclick="mrCopyBudget()">Copy last budget</button>
+          <button class="btn" style="margin:0;" id="mrBudgetSave" onclick="mrSaveBudget()">Save budget</button>
+        </div>
+        <div id="mrBudgetStatus" aria-live="polite" style="font-size:12px;color:var(--c-muted);margin-top:8px;"></div>
+      </details>
       <details class="manage-props" id="mrShareBox" style="margin-top:14px;">
         <summary>Profit handover — who gets what share</summary>
         <div style="font-size:12px;color:var(--c-muted);margin:8px 0;">Each person's share of the period's net profit (sales − expense). Saved for everyone; used in every report.</div>
@@ -2122,6 +2134,8 @@ async function pullFromServer(reason, prefetched){
     if(rnStr && rnStr !== JSON.stringify(reportNotes)){ try{ reportNotes = JSON.parse(rnStr); changed = true; }catch(e){} }
     const psStr = all['greyroom:profit-shares'] || '';
     if(psStr && psStr !== JSON.stringify(profitShares)){ try{ profitShares = JSON.parse(psStr); changed = true; }catch(e){} }
+    const ebStr = all['greyroom:expense-budgets'] || '';
+    if(ebStr && ebStr !== JSON.stringify(expenseBudgets)){ try{ expenseBudgets = JSON.parse(ebStr); changed = true; }catch(e){} }
     const histStr = all['greyroom:historical-analysis'] || '';
     if(histStr && bulkCache && histStr !== (bulkCache['greyroom:historical-analysis'] || '')){
       try{ historicalAnalysis = JSON.parse(histStr); bulkCache['greyroom:historical-analysis'] = histStr; changed = true; }catch(e){}
@@ -2461,6 +2475,7 @@ async function loadData(){
 
   try{ const rnRes = await storageGet('greyroom:report-notes'); reportNotes = rnRes && rnRes.value ? JSON.parse(rnRes.value) : {}; }catch(e){ reportNotes = {}; }
   try{ const psRes = await storageGet('greyroom:profit-shares'); profitShares = psRes && psRes.value ? JSON.parse(psRes.value) : []; }catch(e){ profitShares = []; }
+  try{ const ebRes = await storageGet('greyroom:expense-budgets'); expenseBudgets = ebRes && ebRes.value ? JSON.parse(ebRes.value) : {}; }catch(e){ expenseBudgets = {}; }
 
   const histRes = await storageGet('greyroom:historical-analysis');
   historicalAnalysis = histRes && histRes.value ? JSON.parse(histRes.value) : { months: [], sales: {}, expense: {}, revenue: {} };
@@ -5161,7 +5176,12 @@ async function mrSvgToPng(svg){
 }
 
 // Estimated expense budget by month (BDT). A month's budget is shown in the Monthly Report of the
-// month before it, just above the profit share. Add the next month here when its budget is ready.
+// month before it, just above the profit share. Budgets are written in the Monthly Report tab and
+// saved in the sheet; the list below is only used until that month's budget is saved there once.
+let expenseBudgets = {};   // { "January'27": [[item, type, amount], ...] }
+const BUDGET_TYPES = ['Fixed', 'Variable', 'Based on reservation amount'];
+function budgetFor(mk){ return Array.isArray(expenseBudgets[mk]) ? expenseBudgets[mk] : (EXPENSE_BUDGETS[mk] || []); }
+function budgetMonthAfter(d){ const x = new Date(d.getFullYear(), d.getMonth() + 1, 1); return WR_MONTHS[x.getMonth()] + "'" + String(x.getFullYear()).slice(2); }
 const EXPENSE_BUDGETS = {
   "January'27": [
     ['Electric bill', 'Variable', 80000],
@@ -5342,14 +5362,13 @@ function buildMonthlyReportSections(r){
   });
 
   // Estimated budget for the month after the report's month
-  const nextM = new Date(r.to.getFullYear(), r.to.getMonth() + 1, 1), nextOrd = nextM.getFullYear() * 12 + nextM.getMonth();
-  const budgetMonth = Object.keys(EXPENSE_BUDGETS).find(k => monthOrdinal(k) === nextOrd);
-  if(budgetMonth){
-    const items = EXPENSE_BUDGETS[budgetMonth], sumOf = t => items.reduce((a, x) => a + (!t || x[1] === t ? x[2] : 0), 0);
+  const budgetMonth = budgetMonthAfter(r.to), items = budgetFor(budgetMonth);
+  if(items.length){
+    const sumOf = t => items.reduce((a, x) => a + (!t || x[1] === t ? Number(x[2]) || 0 : 0), 0);
     sec.push({ group: `Estimated Expense Budget — ${budgetMonth}`, headers: ['S/L', 'Expense Item', 'Type', 'Estimated Amount (BDT)'], num: [3],
       rows: items.map((x, i) => [String(i + 1), x[0], x[1], n(x[2])]),
       foot: ['', 'Total Estimated Expense', '', n(sumOf())],
-      note: `Fixed: BDT ${n(sumOf('Fixed'))}. Variable: BDT ${n(sumOf('Variable'))}. Booking.com commission: BDT ${n(sumOf('Based on reservation amount'))}. Estimates only; not included in this month's expense or profit.` });
+      note: BUDGET_TYPES.filter(t => items.some(x => x[1] === t)).map(t => `${t}: BDT ${n(sumOf(t))}.`).join(' ') + " Estimates only; not included in this month's expense or profit." });
   }
 
   // 6. Profit Handover
@@ -5439,6 +5458,77 @@ function mrDraftNotes(){
   document.getElementById('mrNoteStatus').textContent = 'Draft filled in from the numbers — edit it, then Save.';
 }
 
+// ---- Estimated expense budget form (for the month after the report) ----
+const _mrBudgetMsg = {};      // last save result per month, kept when the report redraws
+const _mrBudgetDrafts = {};   // unsaved edits per month, so switching months loses nothing
+function budgetNumber(v){
+  const t = String(v ?? '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,\s]/g, '');
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}
+function mrBudgetKey(){ return _mrLast ? budgetMonthAfter(_mrLast.r.to) : ''; }
+function mrBudgetRows(){
+  const mk = mrBudgetKey();
+  return _mrBudgetDrafts[mk] || budgetFor(mk).map(x => ({ item: x[0], type: x[1], amount: (Number(x[2]) || 0).toLocaleString('en-IN') }));
+}
+function mrBudgetEdit(i, field, value){
+  const mk = mrBudgetKey(), d = _mrBudgetDrafts[mk] || (_mrBudgetDrafts[mk] = mrBudgetRows());
+  d[i][field] = value; mrBudgetTotals();
+}
+function mrBudgetTotals(){
+  const sum = mrBudgetRows().reduce((a, x) => a + (budgetNumber(x.amount) || 0), 0);
+  document.getElementById('mrBudgetTotal').textContent = Math.round(sum).toLocaleString('en-IN');
+  document.getElementById('mrBudgetStatus').textContent = _mrBudgetDrafts[mrBudgetKey()] ? 'Not saved yet. Press Save budget to update the report.' : (_mrBudgetMsg[mrBudgetKey()] || '');
+}
+function mrLastBudgetBefore(mk){
+  const o = monthOrdinal(mk);
+  return [...new Set([...Object.keys(EXPENSE_BUDGETS), ...Object.keys(expenseBudgets)])]
+    .filter(k => monthOrdinal(k) < o && budgetFor(k).length).sort((a, b) => monthOrdinal(b) - monthOrdinal(a))[0];
+}
+function renderBudgetEditor(force){
+  const box = document.getElementById('mrBudgetRows'), mk = mrBudgetKey(); if(!box || !mk) return;
+  if(!force && box.dataset.month === mk && box.contains(document.activeElement)) return;   // don't interrupt typing
+  box.dataset.month = mk;
+  const ro = isViewer, rows = mrBudgetRows(), dis = ro ? 'disabled' : '', prev = mrLastBudgetBefore(mk);
+  document.getElementById('mrBudgetMonth').textContent = mk;
+  document.getElementById('mrBudgetActions').style.display = ro ? 'none' : 'flex';
+  const copy = document.getElementById('mrBudgetCopy');
+  copy.style.display = prev && !rows.length ? '' : 'none';
+  if(prev) copy.textContent = `Copy ${prev} budget`;
+  box.innerHTML = rows.length ? rows.map((x, i) => `<div style="display:flex;gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap;">
+      <input ${dis} aria-label="Expense item" style="margin:0;flex:2 1 170px;width:auto;" placeholder="Expense item" value="${escapeHtml(x.item)}" oninput="mrBudgetEdit(${i},'item',this.value)">
+      <select ${dis} aria-label="Type" style="margin:0;flex:1 1 140px;width:auto;" onchange="mrBudgetEdit(${i},'type',this.value)">${BUDGET_TYPES.map(t => `<option${t === x.type ? ' selected' : ''}>${t}</option>`).join('')}</select>
+      <input ${dis} aria-label="Estimated amount in BDT" inputmode="numeric" style="margin:0;flex:1 1 100px;width:auto;text-align:right;" placeholder="Amount" value="${escapeHtml(x.amount)}" oninput="mrBudgetEdit(${i},'amount',this.value)">
+      ${ro ? '' : `<button class="btn-ghost" style="margin:0;padding:5px 10px;" onclick="mrRemoveBudgetRow(${i})">Remove</button>`}
+    </div>`).join('') : `<div style="font-size:12px;color:var(--c-muted2);">No budget for ${escapeHtml(mk)} yet.</div>`;
+  mrBudgetTotals();
+}
+function mrSetBudgetDraft(rows){ if(isViewer) return; _mrBudgetDrafts[mrBudgetKey()] = rows; renderBudgetEditor(true); }
+function mrAddBudgetRow(){ mrSetBudgetDraft([...mrBudgetRows(), { item: '', type: 'Variable', amount: '' }]); const f = document.querySelectorAll('#mrBudgetRows input[aria-label="Expense item"]'); if(f.length) f[f.length - 1].focus(); }
+function mrRemoveBudgetRow(i){ mrSetBudgetDraft(mrBudgetRows().filter((_, k) => k !== i)); }
+function mrCopyBudget(){ const prev = mrLastBudgetBefore(mrBudgetKey()); if(prev) mrSetBudgetDraft(budgetFor(prev).map(x => ({ item: x[0], type: x[1], amount: (Number(x[2]) || 0).toLocaleString('en-IN') }))); }
+async function mrSaveBudget(){
+  if(isViewer || !_mrLast){ showToast('View-only access'); return; }
+  const mk = mrBudgetKey(), st = document.getElementById('mrBudgetStatus'), btn = document.getElementById('mrBudgetSave');
+  const rows = mrBudgetRows().map(x => ({ ...x, item: x.item.trim(), amount: String(x.amount).trim() })).filter(x => x.item || x.amount);
+  const bad = rows.find(x => !x.item || !Number.isFinite(budgetNumber(x.amount)));
+  if(bad){ st.textContent = bad.item ? `Write a valid amount for "${bad.item}".` : `Write a name for the item with amount ${bad.amount}.`; return; }
+  const list = rows.map(x => [x.item, x.type, budgetNumber(x.amount)]);
+  btn.disabled = true; st.textContent = 'Saving…';
+  try{
+    // Read the sheet first, so budgets saved for other months on another device are kept.
+    let latest;
+    try{ const v = await storageGetFresh('greyroom:expense-budgets'); latest = v ? JSON.parse(v) : {}; }
+    catch(e){ st.textContent = 'Could not reach the sheet, so nothing was saved. Check the connection and try again.'; return; }
+    expenseBudgets = { ...latest, [mk]: list };
+    delete _mrBudgetDrafts[mk];
+    const ok = await storageSet('greyroom:expense-budgets', JSON.stringify(expenseBudgets));
+    const total = list.reduce((a, x) => a + x[2], 0);
+    logActivity(`updated the ${mk} expense budget (total BDT ${Math.round(total).toLocaleString('en-IN')})`);
+    _mrBudgetMsg[mk] = ok ? `${mk} budget saved.` : 'Saved on this device. It will go to the sheet when the connection is back.';
+    renderMonthlyReport(); renderBudgetEditor(true);
+  } finally { btn.disabled = false; }
+}
+
 function renderShareEditor(){
   const box = document.getElementById('mrShareRows'); if(!box) return;
   const ro = isViewer;
@@ -5483,6 +5573,7 @@ function renderMonthlyReport(){
   const titleSub = sel.value !== '__custom__' ? sel.value : period;
   _mrLast = { r, sections, title: 'Greyroom Sales Report ' + titleSub, titleSub, period };
   renderShareEditor();
+  renderBudgetEditor();
   paper.innerHTML = monthlyReportHtml(_mrLast);
   mrFillNotesBox();
 }
@@ -6957,7 +7048,7 @@ function downloadBackup(){
       savedBy: session ? session.name : '',
       months, currentMonth, properties,
       confirmed, pending, expenses, handovers,
-      historicalAnalysis, accessList
+      historicalAnalysis, accessList, expenseBudgets
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -7009,6 +7100,12 @@ async function handleRestore(event){
     if(data.historicalAnalysis && (data.historicalAnalysis.months || []).length && !(historicalAnalysis.months || []).length){
       historicalAnalysis = data.historicalAnalysis;
       await saveHistoricalAnalysis();
+    }
+
+    // Budgets already saved here win; only missing months come from the backup.
+    if(Object.keys(data.expenseBudgets || {}).some(k => !expenseBudgets[k])){
+      expenseBudgets = { ...data.expenseBudgets, ...expenseBudgets };
+      await storageSet('greyroom:expense-budgets', JSON.stringify(expenseBudgets));
     }
 
     await saveConfirmed(); await savePending(); await saveExpenses(); await saveHandovers();
