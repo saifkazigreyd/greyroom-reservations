@@ -5748,8 +5748,7 @@ const MR_PDF = { W: 646, H: 792, strip: 34, left: 62.8, right: 28.8, top: 72, bo
 function mrPdfTab(group){
   if(/^Balance Calculation/.test(group)) return 'Statement';
   if(/^Estimated Expense Budget/.test(group)) return 'Budget';
-  if(/^Handover Amount/.test(group)) return 'Profit Handover';
-  if(/^(Note|Achievement):/.test(group)) return 'Notes';
+  if(/^(Handover Amount|Note:|Achievement:)/.test(group)) return 'Profit Handover';   // notes close the last section
   return group.replace(/:$/, '');
 }
 let _mrPdfAssets = null;
@@ -5992,7 +5991,7 @@ function buildMonthlyReportPhone(m, A){
     const name = sec.group ? mrPdfTab(sec.group) : (tabs.length ? null : 'Sales');
     if(name && !(tabs.length && tabs[tabs.length - 1].name === name)) tabs.push({ name, html: '', jumps: [] });
     const t = tabs[tabs.length - 1], id = `part${i}`;
-    if(sec.group && sec.group.replace(/:$/, '') !== t.name) t.html += `<h2 id="${id}g">${E(sec.group)}</h2>`;
+    if(sec.group && (t.html || sec.group.replace(/:$/, '') !== t.name)) t.html += `<h2 id="${id}g">${E(sec.group)}</h2>`;
     if(sec.group && t.name === 'Statement') t.jumps.push([id + 'g', 'Balance']);
     if(sec.title){ t.html += `<h2 id="${id}">${E(sec.title)}</h2>`; if(t.name === 'Statement') t.jumps.push([id, sec.title.replace(/:$/, '')]); }
     t.html += sec.svg ? `<div class="scroll chart">${sec.svg}</div>` : sec.bullets ? `<ul>${sec.bullets.map(b => `<li>${E(b)}</li>`).join('')}</ul>` : table(sec);
