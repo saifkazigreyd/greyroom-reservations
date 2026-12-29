@@ -5631,7 +5631,7 @@ function printMonthlyReport(){
 // Page 1 is a key rack: one key tag per section, each a link. Inside, a page shows only its own
 // section's tab on the left, the logo, a light watermark and Previous / Index / Next buttons.
 // Text sizes and tables follow the Word report. Fonts and logo are files in assets/.
-const MR_PDF = { W: 646, H: 792, strip: 34, left: 62.8, right: 28.8, top: 72, bottom: 72, green: '#0f4c4a', ink: '#12302f',
+const MR_PDF = { W: 646, H: 792, strip: 34, left: 62.8, right: 28.8, top: 72, bottom: 72, dark: '#2f3438', ink: '#12302f',
   tags: ['#ffb84d', '#ff8066', '#9cc9f0', '#8fd6c4', '#9cc9f0', '#ffb84d', '#ff8066', '#8fd6c4'] };
 function mrPdfTab(group){
   if(/^Balance Calculation/.test(group)) return 'Statement';
@@ -5647,8 +5647,8 @@ function mrPdfAssets(){
     const blob = await res.blob();
     return new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(fr.result.split(',')[1]); fr.onerror = bad; fr.readAsDataURL(blob); });
   };
-  _mrPdfAssets = Promise.all(['Outfit-Regular.ttf', 'Outfit-Bold.ttf', 'greyroom-logo.png', 'greyroom-logo-white.png'].map(get))
-    .then(([regular, bold, logo, white]) => ({ regular, bold, logo, white }));
+  _mrPdfAssets = Promise.all(['Outfit-Regular.ttf', 'Outfit-Bold.ttf', 'greyroom-logo.png', 'greyroom-logo-index.png'].map(get))
+    .then(([regular, bold, logo, logoIndex]) => ({ regular, bold, logo, logoIndex }));
   _mrPdfAssets.catch(() => { _mrPdfAssets = null; });
   return _mrPdfAssets;
 }
@@ -5665,7 +5665,7 @@ async function exportMonthlyReportPdf(){
   btn.disabled = false;
 }
 async function buildMonthlyReportPdf(m, A){
-  const { W, H, strip, left, right, top, bottom, green, ink, tags } = MR_PDF, full = W - left - right;
+  const { W, H, strip, left, right, top, bottom, dark, ink, tags } = MR_PDF, full = W - left - right;
   const doc = new window.jspdf.jsPDF({ unit: 'pt', format: [W, H], compress: true });
   [['Regular', 'normal', A.regular], ['Bold', 'bold', A.bold]].forEach(([f, st, data]) => { doc.addFileToVFS(`Outfit-${f}.ttf`, data); doc.addFont(`Outfit-${f}.ttf`, 'Outfit', st); });
   const font = (pt, bold, color) => { doc.setFont('Outfit', bold ? 'bold' : 'normal'); doc.setFontSize(pt); doc.setTextColor(color || '#000000'); };
@@ -5791,21 +5791,24 @@ async function buildMonthlyReportPdf(m, A){
 
   // Index page
   doc.setPage(1);
-  doc.setFillColor(green); doc.rect(0, 0, W, H, 'F');
-  doc.addImage(A.white, 'PNG', W / 2 - 75, 34, 150, logoH(150), 'logo-white');
-  font(28, true, '#ffffff'); doc.text('Sales Report', W / 2, 172, { align: 'center' });
-  font(16, false, '#ffd9a0'); doc.text(m.titleSub, W / 2, 196, { align: 'center' });
+  doc.addImage(A.logoIndex, 'PNG', W / 2 - 75, 28, 150, logoH(150), 'logo-index');
+  font(28, true, '#000000'); doc.text('Sales Report', W / 2, 162, { align: 'center' });
+  font(16, false, '#444444'); doc.text(m.titleSub, W / 2, 184, { align: 'center' });
+  // Tells the reader that the key tags are links
+  doc.setFillColor(dark); doc.roundedRect(W / 2 - 104, 200, 208, 32, 16, 16, 'F');
+  font(14, true, '#ffffff'); doc.text('Click Tab for Details', W / 2 - 10, 220.8, { align: 'center' });
+  doc.setFillColor('#ffffff'); doc.triangle(W / 2 + 72, 212, W / 2 + 84, 212, W / 2 + 78, 221, 'F');
   const perRow = 4, rowsN = Math.ceil(tabs.length / perRow);
   for(let r = 0; r < rowsN; r++){
-    const items = tabs.slice(r * perRow, (r + 1) * perRow), Y = 238 + r * 270;
+    const items = tabs.slice(r * perRow, (r + 1) * perRow), Y = 256 + r * 262;
     doc.setFillColor('#b9763f'); doc.roundedRect(34, Y, W - 68, 14, 5, 5, 'F');
     items.forEach((t, q) => {
       const k = r * perRow + q, x = W / 2 + (q - (items.length - 1) / 2) * 150, w = 62, y1 = Y + 56, y2 = Y + 230, c = 28;
       doc.setFillColor('#e9c08f'); doc.circle(x, Y + 18, 6, 'F');
-      doc.setDrawColor('#e8e8e8'); doc.setLineWidth(3.5); doc.circle(x, Y + 37, 16, 'S');
+      doc.setDrawColor('#8d9499'); doc.setLineWidth(3.5); doc.circle(x, Y + 37, 16, 'S');
       doc.setFillColor(tags[k % tags.length]);
       doc.lines([[c, -c], [2 * (w - c), 0], [c, c], [0, y2 - y1 - c - 10], [0, 6, -4, 10, -10, 10], [-2 * (w - 10), 0], [-6, 0, -10, -4, -10, -10]], x - w, y1 + c, [1, 1], 'F', true);
-      doc.setFillColor(green); doc.circle(x, y1 + 18, 7, 'F');
+      doc.setFillColor('#ffffff'); doc.circle(x, y1 + 18, 7, 'F');
       const words = t.name.split(' '); font(17, true, ink);
       words.forEach((v, i) => doc.text(v, x, (y1 + y2) / 2 + 8 + (i - (words.length - 1) / 2) * 21, { align: 'center' }));
       font(12, false, ink); doc.text(end(k) > t.page ? `Page ${t.page}–${end(k)}` : `Page ${t.page}`, x, y2 - 20, { align: 'center' });
@@ -5824,8 +5827,8 @@ async function buildMonthlyReportPdf(m, A){
     font(12, true, ink); doc.setFontSize(Math.min(12, 12 * (tabH - 14) / doc.getTextWidth(tabs[k].name))); doc.text(tabs[k].name, 22, ty + tabH / 2 + doc.getTextWidth(tabs[k].name) / 2, { angle: 90 });
     go(0, ty, strip - 4, tabH, tabs[k].page);
     const button = (x, label, page, solid) => {
-      doc.setLineWidth(1); doc.setDrawColor(green); doc.setFillColor(solid ? green : '#ffffff'); doc.roundedRect(x, H - 50, 96, 26, 5, 5, 'FD');
-      font(10.5, true, solid ? '#ffffff' : green); doc.text(label, x + 48, H - 33.3, { align: 'center' });
+      doc.setLineWidth(1); doc.setDrawColor(dark); doc.setFillColor(solid ? dark : '#ffffff'); doc.roundedRect(x, H - 50, 96, 26, 5, 5, 'FD');
+      font(10.5, true, solid ? '#ffffff' : dark); doc.text(label, x + 48, H - 33.3, { align: 'center' });
       go(x, H - 50, 96, 26, page);
     };
     button(W / 2 - 150, 'Previous', p - 1, true); button(W / 2 - 48, 'Index', 1, false);
