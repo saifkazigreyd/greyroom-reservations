@@ -2553,6 +2553,21 @@ async function loadData(){
   };
   tagLegacy(confirmed); tagLegacy(pending); tagLegacy(expenses); tagLegacy(handovers);
 
+  // One-time: the January'27 tab was added as "January'26" by mistake (tracking only began in
+  // July'26, so it can't be a real month here). Rename the tab and move everything filed under it.
+  // editedAt is stamped so this copy wins over devices still holding the old label.
+  const WRONG_MONTH = "January'26", RIGHT_MONTH = "January'27";
+  if(months.includes(WRONG_MONTH)){
+    months = [...new Set(months.map(m => m === WRONG_MONTH ? RIGHT_MONTH : m))];
+    if(currentMonth === WRONG_MONTH) currentMonth = RIGHT_MONTH;
+    if(!isViewer) await saveMonths();
+  }
+  for(const [arr, save] of [[confirmed, saveConfirmed], [pending, savePending], [expenses, saveExpenses], [handovers, saveHandovers]]){
+    const wrong = arr.filter(x => x && x.month === WRONG_MONTH);
+    wrong.forEach(x => { x.month = RIGHT_MONTH; x.editedAt = new Date().toISOString(); });
+    if(wrong.length && !isViewer) await save();
+  }
+
   // One-time: the 3 Nov'26 service-charge payments (03 Nov) are personal — keep them in the
   // statement, drop them from Greyroom expenses. Entries that already carry a statementOnly
   // value (ticked or unticked by hand) are left alone.
