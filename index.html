@@ -717,6 +717,7 @@
               <option>Investment</option>
               <option>Utility</option>
               <option>Service charge</option>
+              <option>Monthly Rent</option>
               <option>Transport</option>
               <option>Wash</option>
               <option>Lunch</option>
@@ -1120,7 +1121,7 @@
         <li>Investment and personal (statement-only) expenses are left out of expense; they only show in the Statement tab. Cash handovers are not sales.</li>
         <li>Net revenue = sales − expense. The report updates by itself whenever bookings or expenses change.</li>
         <li>Platform-wise table: the same bookings, split by platform (Airbnb, Booking.com, Travela, Stayed Before; Referred and others show only when they have bookings), highest amount first. "Vs week before" compares amounts; "Month to date" runs from the 1st to the end of the selected week.</li>
-        <li>Detailed view: property is as recorded on each booking and expense ("Greyroom" covers the four rooms). Expense categories are the P&amp;L categories (Salary, Maintenance, Supplies, Utility, Service charge, Transport, Wash, Lunch, Refund, Commission, Bkash Fee). Change one from the Expense log in Financials and the report updates.</li>
+        <li>Detailed view: property is as recorded on each booking and expense ("Greyroom" covers the four rooms). Expense categories are the P&amp;L categories (Salary, Maintenance, Supplies, Utility, Service charge, Monthly Rent, Transport, Wash, Lunch, Refund, Commission, Bkash Fee). Change one from the Expense log in Financials and the report updates.</li>
       </ul>
     </details>
   </div>
@@ -2526,7 +2527,7 @@ async function loadData(){
   if(monthsChanged) await saveMonths();
 
   currentMonth = months[months.length - 1];
-  // One-time move of old categories onto the 12 P&L categories, saved back for everyone.
+  // One-time move of old categories onto the 13 P&L categories, saved back for everyone.
   if(_catFixed && !isViewer) saveExpenses();
 
   // Remember what the server held at boot (before this device's unsynced changes were laid on top),
@@ -2568,6 +2569,14 @@ async function loadData(){
     }
   });
   if(flaggedPersonal) await saveExpenses();
+
+  // One-time: the F7 rent for Dec'26 (BDT 45,000, Sajib Bkash) was logged under Service charge
+  // before Monthly Rent existed. An entry someone has edited by hand is left alone.
+  const f7Rent = expenses.find(e => e && e.id === 'xmybrlae7q21k9');
+  if(f7Rent && !f7Rent.editedBy && f7Rent.category !== 'Monthly Rent'){
+    f7Rent.category = 'Monthly Rent'; f7Rent.editedAt = new Date().toISOString();
+    if(!isViewer) await saveExpenses();
+  }
   if(migrated){
     await saveConfirmed(); await savePending(); await saveExpenses(); await saveHandovers();
   }
@@ -2765,9 +2774,10 @@ function parseExcelDateToISO(val){
   return '';
 }
 
-// The 12 P&L expense categories (same order as the category-wise P&L breakdown).
+// The 13 P&L expense categories (same order as the category-wise P&L breakdown).
 // Supplies = anything purchased for the properties. Investment = bought now for future use.
-const EXPENSE_CATEGORIES = ['Salary','Maintenance','Supplies','Investment','Utility','Service charge','Transport','Wash','Lunch','Refund','Commission','Bkash Fee'];
+// Monthly Rent = the rent paid for an apartment (F7 The Urban Neer).
+const EXPENSE_CATEGORIES = ['Salary','Maintenance','Supplies','Investment','Utility','Service charge','Monthly Rent','Transport','Wash','Lunch','Refund','Commission','Bkash Fee'];
 
 function categorizeExpenseItem(name){
   const n = String(name || '').toLowerCase();
@@ -2779,19 +2789,20 @@ function categorizeExpenseItem(name){
   if(/lunch|dinner|breakfast|\bmeal\b|nasta/.test(n)) return 'Lunch';
   if(/laundry|dry\s*clean|(sheet|towel|linen|curtain|blanket|cover|pillow)s?\s*wash|wash(ing)?\s*(bill|charge|cost)|^\s*wash\s*$/.test(n)) return 'Wash';
   if(/transport|rickshaw|\bcng\b|uber|pathao|\bvan\b|\bfare\b|\bbus\b|courier|delivery\s*charge/.test(n)) return 'Transport';
+  if(/\brent\b/.test(n) && !/\bcar\b/.test(n)) return 'Monthly Rent';
   if(/electric|current\s*bill|gas\s*bill|internet|wifi|wi-fi|water\s*bill|\bwasa\b|dish\s*bill|\bbill\b|meter\s*recharge|prepaid/.test(n)) return 'Utility';
   if(/repair|servicing|maintenance|mistri|plumber|electrician|\bfix/.test(n)) return 'Maintenance';
   return 'Supplies';   // every purchase is Supplies
 }
 
-// Old category names → the 12 P&L categories. Anything unknown (Other, Cleaning, Miscellaneous,
+// Old category names → the 13 P&L categories. Anything unknown (Other, Cleaning, Miscellaneous,
 // N/A, blank) is decided from the item name; purchases end up in Supplies.
 const LEGACY_EXPENSE_CATEGORY = {
   'salary':'Salary', 'staff / labor':'Salary', 'staff/labor':'Salary',
   'maintenance':'Maintenance', 'repair':'Maintenance',
   'supplies':'Supplies', 'guest amenities':'Supplies', 'consumable items':'Supplies',
   'investment':'Investment', 'utility':'Utility', 'utilities':'Utility',
-  'service charge':'Service charge', 'transport':'Transport', 'wash':'Wash', 'lunch':'Lunch',
+  'service charge':'Service charge', 'monthly rent':'Monthly Rent', 'rent':'Monthly Rent', 'transport':'Transport', 'wash':'Wash', 'lunch':'Lunch',
   'adjustment':'Adjustment', 'refund':'Refund', 'commission':'Commission', 'bkash fee':'Bkash Fee'
 };
 function normalizeExpenseCategory(cat, item){
